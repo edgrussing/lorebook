@@ -39,13 +39,25 @@ pub fn State.ask_own(mut s: State, move errand: Errand, move ask: book.Ask, mut 
     if door.near { ask.room = book.NEAR_BYTES }
     match s.prompt(ask) {
         .Err(why) => s.note_for(errand, wrong(why)),
-        .Ok(prompt) => {
-            s.note_for(errand, said("Your AI is thinking…"))
-            s.asking = .Some(Asking { errand: move errand, job: "", seconds: 0, campaign: s.here.clone() })
-            let ai = s.ai.clone()
-            s.put(.OwnAi, ai, door, prompt, mut c)
-        },
+        .Ok(prompt) => s.ask_this(errand, prompt, door, mut c),
     }
+}
+
+priv fn State.ask_this(mut s: State, move errand: Errand, prompt: str, door: book.Door, mut c: web.Cmds<Msg>) {
+    s.note_for(errand, said("Your AI is thinking…"))
+    s.asking = .Some(Asking { errand: move errand, job: "", seconds: 0, campaign: s.here.clone() })
+    let ai = s.ai.clone()
+    s.put(.OwnAi, ai, door, prompt, mut c)
+}
+
+/// Has what was generated written around the whole idea.
+pub fn State.begin_ai(mut s: State, mut c: web.Cmds<Msg>) {
+    if s.asking is .Some(_) || s.begin.going is .Some(_) || s.begin.idea.is_empty() || !s.has_ai() { return }
+    let .Some(m) = s.begin.made else { return }
+    let errand = Errand.Begin(s.begin.seed, s.begin.idea.clone())
+    let door = s.ai.door() catch { _ => { s.note_for(errand, wrong("Connect your AI again: its address can't be read.")); return } }
+    let prompt = m.brief(s.begin.idea)
+    s.ask_this(errand, prompt, door, mut c)
 }
 
 /// Stops waiting for an answer.

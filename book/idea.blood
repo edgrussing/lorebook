@@ -1,0 +1,408 @@
+/// What a starting idea in somebody's own words asks for, as far as a list of words can tell: the kind of trouble, what
+/// is behind it, a place, a thing, monsters, and who is in it. Whatever it can't place is handed back, and not hidden.
+namespace book
+
+/// Somebody the idea mentions, by name, by trade or both.
+@derive(Eq, Show)
+pub struct Role {
+    pub name: str = "",
+    /// What they are, such as "smuggler".
+    pub what: str = "",
+    /// "patron", "victim", "culprit" or "witness".
+    pub part: str = "",
+}
+
+@derive(Eq, Show)
+pub struct Idea {
+    /// Of [[scenario.CASES]] and [[scenario.TWISTS]].
+    pub cases: Vec<str> = [],
+    pub twists: Vec<str> = [],
+    /// What to look for among the monsters, such as "wolf".
+    pub foes: Vec<str> = [],
+    /// Where it ends, such as "The Haunted Lighthouse".
+    pub lair: str = "",
+    /// The town, or the land.
+    pub home: str = "",
+    pub thing: str = "",
+    pub people: Vec<Role> = [],
+    /// A cult, guild or house that is behind it.
+    pub group: str = "",
+    /// The words that weren't understood.
+    pub missed: Vec<str> = [],
+}
+
+/// The longest idea that is read.
+pub const MOST_IDEA: u64 = 1_000
+
+priv const CASE_WORDS: Vec<(str, str)> = [
+    ("haunting", " haunted haunting haunts ghost ghosts ghostly spirit spirits spooky specter possessed "),
+    ("missing", " missing disappeared disappear disappearing disappearance disappearances vanished vanishing vanish lost "),
+    ("theft", " stolen stole steals theft thief thieves robbed burglar burglary "),
+    ("heist", " heist rob robbery vault steal burgle "),
+    ("murder", " murder murdered murderer murders killer killed dead poison poisoned assassin assassinated body corpse "),
+    ("beast", " beast monster monsters creature hunt hunting hunted dragon terrorizes terrorizing devours eating "),
+    ("raid", " raid raids raiders siege besieged attack attacked invasion army war warlord bandits "),
+    ("delivery", " deliver delivery delivering caravan escort cargo package parcel smuggle smuggling shipment "),
+    ("fair", " fair festival carnival circus wedding feast tournament masquerade ball "),
+    ("door", " door sealed portal gate tomb crypt ruins ruin dungeon buried unearthed "),
+    ("sleep", " sleep sleeping asleep dream dreams dreaming nightmare nightmares curse cursed plague sickness "),
+    ("ransom", " ransom hostage hostages kidnapped kidnapping kidnappers kidnap kidnaps abducted captive "),
+]
+priv const TWIST_WORDS: Vec<(str, str)> = [
+    ("debt", " debt debts owe owes owed owing lender moneylender gambling "),
+    ("kin", " brother sister brothers sisters father mother son daughter twin twins family cousin sibling siblings "),
+    ("framed", " framed innocent blamed scapegoat accused "),
+    ("bait", " trap bait ambush lured lure "),
+    ("hired", " hired paid mercenary mercenaries employer "),
+    ("copy", " impostor imposter fake forged forgery double doppelganger shapeshifter replaced "),
+    ("willing", " runaway eloped elope willingly volunteered "),
+    ("guarding", " guarding protecting guardian warden imprisoned "),
+]
+/// Somewhere an evening can end.
+priv const LAIRS: str = " lighthouse tower mine mines castle keep fort fortress crypt tomb temple monastery abbey chapel cathedral church library manor mansion estate island ship shipwreck wreck cave caves cavern caverns sewer sewers prison asylum theater theatre mill windmill graveyard cemetery catacombs observatory laboratory lab vault pyramid labyrinth maze palace school academy orphanage hospital brewery bathhouse aqueduct quarry ruins cellar cellars train bakery swamp marsh forest woods jungle mountain volcano glacier bridge inn tavern warehouse shipyard market farm garden zoo museum opera casino "
+priv const AIRS: str = " haunted abandoned ruined drowned sunken flooded burned burnt frozen forgotten old ancient cursed empty crumbling hidden lost black white red silent broken buried floating underground forbidden sealed deserted mysterious dark "
+priv const TOWNS: str = " town village city hamlet port harbor settlement kingdom land island realm "
+priv const THINGS: str = " crown sword dagger amulet ring necklace book tome map key mirror mask lantern egg jewel gem diamond ruby statue idol chalice goblet harp violin painting scroll relic locket orb staff wand skull bell clock doll coin letter diary recipe cauldron shield helmet "
+priv const TRADES: str = " smuggler priest priestess baker blacksmith smith innkeeper merchant sailor captain fisherman farmer miller doctor healer alchemist wizard sorcerer scholar librarian knight noble lord lady baron baroness duke duchess king queen prince princess mayor sheriff guard soldier hunter hermit bard poet painter widow widower orphan child apprentice gravedigger undertaker thief spy detective judge lawyer monk nun druid ranger gambler beggar cook butcher tailor jeweler clockmaker tinker lighthouse-keeper keeper witch beekeeper shepherd "
+priv const VILLAINS: str = " necromancer warlord tyrant vampire lich pirate bandit cultist hag demon devil assassin murderer kidnapper villain usurper warlock sorceress werewolf killer "
+/// Monsters to look for by name, singular.
+priv const MONSTERS: str = " wolf goblin skeleton zombie ghoul ghost ghast wight wraith specter shadow spider rat bat bear boar snake scorpion crocodile shark octopus kraken ogre troll giant hag harpy medusa minotaur manticore griffon hydra chimera basilisk wyvern dragon wyrmling werewolf wererat vampire mummy lich golem gargoyle mimic ooze owlbear merfolk sahuagin orc kobold gnoll bugbear hobgoblin lizardfolk elemental imp demon devil dretch sprite pixie satyr dryad treant unicorn centaur cultist bandit pirate assassin worg toad frog ape lion tiger crab raven dinosaur automaton "
+priv const SORTS: Vec<(str, str)> = [
+    ("undead", "Undead"), ("demon", "Fiend"), ("devil", "Fiend"), ("fey", "Fey"), ("fairy", "Fey"), ("faerie", "Fey"), ("dragon", "Dragon"), ("giant", "Giant"), ("elemental", "Elemental"), ("construct", "Construct"), ("automaton", "Construct"), ("slime", "Ooze"), ("aberration", "Aberration"), ("dinosaur", "Beast"),
+]
+priv const ABOUT_VICTIM: str = " find finding rescue rescuing save saving missing murdered killed kidnapped abducted free "
+priv const BECAME: str = " missing murdered killed kidnapped vanished disappeared dead taken abducted poisoned died "
+/// What a villain does to somebody, and what is done about a villain.
+priv const DID: str = " stole steals killed kills murdered murders kidnapped kidnaps abducted took takes poisoned cursed curses betrayed betrays burned attacked attacks haunts terrorizes rules enslaved destroyed "
+priv const OPPOSED: str = " hunt hunting stop stopping defeat defeating fight fighting against kill killing chase chasing "
+priv const GROUPS: str = " cult order guild house brotherhood sisterhood clan gang syndicate church coven legion crew company circle cartel empire army knights "
+priv const WICKED: str = " evil wicked villainous sinister corrupt cruel ruthless "
+/// Words that ask for nothing by themselves.
+priv const TALK: str = " want wants wanted like something somebody someone anybody anyone everybody everyone about story adventure campaign session shot one-shot party players player adventurers heroes group start starts begin begins where there here which whom wrong right people person place thing things need needs must some many much more most very really only also then than been being have with without into from over under between after before during while until they them their theirs this that these those what when were will would could should might maybe just make makes made take takes took goes going gets comes coming named called known full small large little great good kind idea based setting theme near around inside outside behind against because still again every each other another lots plus turns turn actually really mystery throughout involving involves featuring "
+
+/// A word of an idea. `raw` has its capitals, and `low` hasn't, nor any punctuation or 's.
+priv struct Word { raw: str, low: str, big: bool, first: bool, stop: bool, used: bool }
+
+priv fn words_in(text: str) -> Vec<Word> {
+    let out: Vec<Word> = []
+    let first = true
+    for piece in text.replace("\n", ". ").replace("’", "'").replace("“", "").replace("”", "").replace("—", ", ").replace("/", " ").split(" ") {
+        let raw = piece.trim()
+        let stop = false
+        let end = false
+        while !raw.is_empty() {
+            let cut = false
+            for mark in [".", ",", "!", "?", ";", ":", ")", "\"", "'"] {
+                if raw.ends_with(mark) { raw = raw[0..raw.len() - mark.len()].clone(); cut = true; stop = true; if [".", "!", "?"].to_vec().contains(mark) { end = true } }
+            }
+            for mark in ["(", "\"", "'", "-", "*"] { if raw.starts_with(mark) { raw = raw[mark.len()..raw.len()].clone(); cut = true } }
+            if !cut { break }
+        }
+        if raw.is_empty() { if end { first = true }; continue }
+        if raw.ends_with("'s") { raw = raw[0..raw.len() - 2].clone(); stop = true }
+        let low = std.text.lower(raw)
+        let top = raw.floor_char_boundary(1)
+        let big = top > 0 && raw[0..1] != low[0..1]
+        out.push(Word { raw, low, big, first, stop, used: false })
+        first = end
+    }
+    out
+}
+
+/// The word without its plural.
+priv fn single(w: str) -> str {
+    for x in [("wolves", "wolf"), ("werewolves", "werewolf"), ("witches", "witch"), ("liches", "lich"), ("thieves", "thief"), ("fairies", "fairy"), ("harpies", "harpy"), ("pixies", "pixie"), ("zombies", "zombie"), ("mummies", "mummy"), ("children", "child"), ("octopuses", "octopus")] { if x.0 == w { return x.1.clone() } }
+    if w.len() > 3 && w.ends_with("s") && !w.ends_with("ss") { w[0..w.len() - 1].clone() } else { w.clone() }
+}
+
+priv fn low_at(w: Vec<Word>, i: u64) -> str { if i < w.len() { w[i].low.clone() } else { "" } }
+
+priv fn add_new(mut all: Vec<str>, x: str) { if !all.contains(x) { all.push(x.clone()) } }
+
+/// Is `low` a word that one of the lists knows?
+priv fn known_word(low: str) -> bool {
+    for x in CASE_WORDS { if among(x.1, low) { return true } }
+    for x in TWIST_WORDS { if among(x.1, low) { return true } }
+    for x in SORTS { if x.0 == low || x.0 == single(low) { return true } }
+    for list in [LAIRS, AIRS, TOWNS, THINGS, TRADES, VILLAINS, MONSTERS, TALK, EMPTY, WICKED] { if among(list, low) || among(list, single(low)) { return true } }
+    false
+}
+
+/// What follows says that something happened to them. "Vorth kidnapped" somebody else.
+priv fn gone(w: Vec<Word>, at: u64) -> bool {
+    if among(" vanished disappeared died ", low_at(w, at)) { return true }
+    among(" is was has went got ", low_at(w, at)) && among(BECAME, low_at(w, at + 1))
+}
+
+/// The one at `at` to `end` is who did it, or whom it is done about: "Morwen, who stole", "hunting a sea witch named Morwen".
+priv fn did_it(w: Vec<Word>, at: u64, end: u64) -> bool {
+    if among(DID, low_at(w, end)) || (among(" who that has ", low_at(w, end)) && among(DID, low_at(w, end + 1))) { return true }
+    for back in 1..6u64 {
+        if back > at { break }
+        let x = w[at - back]
+        if x.stop { break }
+        if among(OPPOSED, x.low) { return true }
+        if back < 6 && !among(" a an the named called ", x.low) && !among(TRADES, x.low) && !among(VILLAINS, x.low) && back > 3 { break }
+    }
+    false
+}
+
+priv fn titled(words: Vec<str>) -> str {
+    let out: Vec<str> = []
+    for w in words { out.push(if among(" of and in ", w) || (w == "the" && !out.is_empty()) { w.clone() } else { upper_first(w) }) }
+    std.text.join(out, " ")
+}
+
+pub fn read_idea(text: str) -> Idea {
+    let w = words_in(clip(text, MOST_IDEA))
+    let out = Idea {}
+    // Names first, because what is part of a name means nothing by itself.
+    let i: u64 = 0
+    while i < w.len() {
+        if !w[i].big || among(" i i'm i'd the a an ", w[i].low) { i += 1; continue }
+        let end = i + 1
+        while end < w.len() && !w[end - 1].stop && (w[end].big || (among(" of the ", w[end].low) && end + 1 < w.len() && (w[end + 1].big || (w[end + 1].low == "the" && end + 2 < w.len() && w[end + 2].big)))) { end += 1 }
+        // A sentence starts with a capital too.
+        if w[i].first && (known_word(w[i].low) || among(PLAIN, w[i].low)) && !(end > i + 1 && (among(TRADES, w[i].low) || among(LAIRS, w[end - 1].low))) { i += 1; continue }
+        if w[i].first && end == i + 1 && !w[i].stop && !among(" is was has had owes wants needs and lives runs who went ", low_at(w, end)) { i += 1; continue }
+        // "Like Jaws" isn't somebody in it.
+        if i > 0 && among(" like inspired by ", low_at(w, i - 1)) { i = end; continue }
+        if end == i + 1 && (among(PLAIN, w[i].low) || known_word(w[i].low)) { i += 1; continue }
+        read_name(mut w, i, end, mut out)
+        i = end
+    }
+    read_places(mut w, mut out)
+    for i in 0..w.len() { read_word(mut w, i, mut out) }
+    deal_parts(mut out)
+    for x in w {
+        if x.used || x.low.len() < 4 || among(EMPTY, x.low) || among(TALK, x.low) || among(AIRS, x.low) || among(TOWNS, x.low) || out.missed.len() == 12 { continue }
+        add_new(mut out.missed, x.low)
+    }
+    out
+}
+
+/// The words from `i` to `end` are a name. Whose?
+priv fn read_name(mut w: Vec<Word>, i: u64, end: u64, mut out: Idea) {
+    let from = i
+    let trade = ""
+    // "Captain Renn" is a captain.
+    if end > i + 1 && (among(TRADES, w[i].low) || among(VILLAINS, w[i].low)) { trade = w[i].low.clone() }
+    let bits: Vec<str> = []
+    for k in from..end { bits.push(w[k].raw.clone()); w[k].used = true }
+    let name = clip(std.text.join(bits, " "), 60)
+    let back = if i > 0 { i - 1 } else { w.len() }
+    let named = among(" named called ", low_at(w, back))
+    let noun = if named && back > 0 { back - 1 } else { back }
+    let of = if among(" of ", low_at(w, back)) && back > 0 { back - 1 } else { back }
+    if among(LAIRS, w[end - 1].low) || (named && among(LAIRS, low_at(w, noun)) && !among(TOWNS, low_at(w, noun))) {
+        if named { w[noun].used = true }
+        if out.lair.is_empty() { out.lair = name; return }
+    }
+    if among(" in at to near from outside toward around beneath ", low_at(w, back)) || (i > 0 && (among(TOWNS, low_at(w, noun)) || among(TOWNS, low_at(w, of)))) {
+        for k in [noun, of] { if k < w.len() && among(TOWNS, w[k].low) { w[k].used = true } }
+        if out.home.is_empty() { out.home = name; return }
+    }
+    for k in from..end { if among(GROUPS, w[k].low) && out.group.is_empty() { out.group = name; return } }
+    let r = Role { name, what: trade }
+    // What they are stands just before them, or after: "a smuggler named Hobb", "Hobb, a smuggler", "Hobb is a smuggler".
+    let near: Vec<u64> = []
+    if i > 0 { near.push(noun) }
+    if among(" a an the ", low_at(w, end)) { near.push(end + 1) }
+    if among(" is was ", low_at(w, end)) && among(" a an the ", low_at(w, end + 1)) { near.push(end + 2) }
+    for k in near {
+        if k >= w.len() || w[k].used || !r.what.is_empty() { continue }
+        if among(TRADES, w[k].low) || among(VILLAINS, w[k].low) { r.what = w[k].low.clone(); w[k].used = true }
+    }
+    let wicked = among(WICKED, low_at(w, back))
+    for k in near { if k > 0 && among(WICKED, low_at(w, k - 1)) { wicked = true } }
+    if did_it(w, i, end) { wicked = true }
+    if wicked || among(VILLAINS, r.what) { r.part = "culprit" }
+    if i > 0 && among(ABOUT_VICTIM, low_at(w, back)) { r.part = "victim" }
+    if gone(w, end) { r.part = "victim" }
+    for o in out.people { if o.name == r.name { return } }
+    out.people.push(move r)
+}
+
+/// "A haunted lighthouse" is a place of its own, if nothing better was named.
+priv fn read_places(mut w: Vec<Word>, mut out: Idea) {
+    for i in 0..w.len() {
+        if w[i].used || !among(LAIRS, w[i].low) { continue }
+        // Somebody in prison, a lighthouse keeper.
+        if among(TRADES, low_at(w, i + 1)) { continue }
+        if !out.lair.is_empty() { w[i].used = true; continue }
+        let bits: Vec<str> = ["the"]
+        let k = i
+        while k > 0 && !w[k - 1].stop && (among(AIRS, w[k - 1].low) || among(" salt iron glass bone stone clockwork elven dwarven ", w[k - 1].low)) { k -= 1 }
+        // One word that says what it's like is enough for a name.
+        if k < i { bits.push(w[k].low.clone()); if !among(" haunted cursed lost ", w[k].low) { w[k].used = true } }
+        bits.push(w[i].low.clone())
+        out.lair = titled(bits)
+        w[i].used = true
+    }
+}
+
+priv fn read_word(mut w: Vec<Word>, i: u64, mut out: Idea) {
+    if w[i].used { return }
+    let low = w[i].low.clone()
+    let one = single(low)
+    for x in CASE_WORDS { if among(x.1, low) { add_new(mut out.cases, x.0); w[i].used = true } }
+    for x in TWIST_WORDS { if among(x.1, low) { add_new(mut out.twists, x.0); w[i].used = true } }
+    // "My players are pirates" says who they are, and not whom they meet.
+    let us = i > 1 && among(" are play playing ", w[i - 1].low) && among(" players party characters we they heroes who ", w[i - 2].low)
+    if us { return }
+    if among(MONSTERS, one) && !(low == one && among(TRADES, one)) {
+        add_new(mut out.foes, one)
+        w[i].used = true
+    } else { for x in SORTS { if x.0 == one { add_new(mut out.foes, one); w[i].used = true } } }
+    // To guard, judge or cook is something else.
+    let verb = among(" guard judge spy cook doctor tailor hunter ", low) && !(i > 0 && among(" a an the ", w[i - 1].low)) && !(i > 1 && among(" a an the ", w[i - 2].low))
+    if (among(TRADES, low) || among(VILLAINS, low)) && !verb && out.people.len() < 4 {
+        let r = Role { what: low.clone() }
+        if among(VILLAINS, low) || (i > 0 && among(WICKED, w[i - 1].low)) { r.part = "culprit" }
+        if i > 0 && among(ABOUT_VICTIM, w[i - 1].low) { r.part = "victim" }
+        if did_it(w, i, i + 1) { r.part = "culprit" }
+        if gone(w, i + 1) { r.part = "victim" }
+        w[i].used = true
+        out.people.push(move r)
+    }
+    if i > 0 && among(WICKED, low) { w[i].used = true }
+    if among(THINGS, low) && out.thing.is_empty() {
+        let k = i
+        if k > 0 && !w[k - 1].stop && !w[k - 1].used && !among(EMPTY, w[k - 1].low) && !among(TALK, w[k - 1].low) { k -= 1; w[k].used = true }
+        let bits: Vec<str> = ["the"]
+        for n in k..i + 1 { bits.push(w[n].low.clone()) }
+        out.thing = std.text.join(bits, " ")
+        w[i].used = true
+    }
+}
+
+/// Everybody gets a part of their own. Whoever has none gets the first that is free.
+priv fn deal_parts(mut out: Idea) {
+    let taken: Vec<str> = []
+    for r in mut out.people { if taken.contains(r.part) { r.part = "" } else if !r.part.is_empty() { taken.push(r.part.clone()) } }
+    for r in mut out.people {
+        if !r.part.is_empty() { continue }
+        for p in ["patron", "culprit", "witness", "victim"] { if !taken.contains(p) { r.part = p.clone(); taken.push(p.clone()); break } }
+    }
+    out.people.retain({ r => !r.part.is_empty() })
+}
+
+/// What a case or twist is, for somebody who doesn't know the lists.
+priv const PLAINLY: Vec<(str, str)> = [
+    ("missing", "somebody is missing"), ("theft", "something was stolen"), ("haunting", "a haunting"), ("beast", "a beast to hunt"), ("delivery", "a dangerous delivery"), ("raid", "a town under attack"), ("murder", "a murder"), ("heist", "a heist"), ("fair", "trouble at a fair"), ("door", "a door that should have stayed shut"), ("sleep", "people who won't wake up"), ("ransom", "a ransom"),
+    ("hired", "somebody was paid to do it"), ("guarding", "the villain is guarding something worse"), ("willing", "the victim wanted it"), ("framed", "the wrong one is blamed"), ("copy", "there's a false copy"), ("bait", "it's a trap"), ("kin", "the villain is family"), ("debt", "it's about a debt"), ("late", "it has happened already"),
+]
+
+priv fn plainly(x: str) -> str {
+    for p in PLAINLY { if p.0 == x { return p.1.clone() } }
+    x.clone()
+}
+
+pub fn Role.words(r: Role) -> str {
+    let part = match r.part { "patron" => "asks for help", "victim" => "it happened to them", "culprit" => "the villain", _ => "saw something" }
+    let who = if r.name.is_empty() { "a ${r.what}" } else if r.what.is_empty() || std.text.lower(r.name).starts_with(r.what) { r.name.clone() } else { "${r.name}, ${r.what}" }
+    "$who ($part)"
+}
+
+/// What was made of it, a line for each thing. Empty if it came to nothing.
+pub fn Idea.lines(x: Idea, long: bool) -> Vec<str> {
+    let out: Vec<str> = []
+    for (title, all) in [("Trouble", x.cases.clone()), ("What's behind it", x.twists.clone())] {
+        let bits: Vec<str> = []
+        for a in all { bits.push(plainly(a)) }
+        if !bits.is_empty() { out.push("$title: ${std.text.join(bits, ", or ")}") }
+    }
+    if !x.home.is_empty() { out.push("${if long { "Name of the campaign" } else { "Town" }}: ${x.home}") }
+    if !x.lair.is_empty() { out.push("Where it ends: ${x.lair}") }
+    if !x.thing.is_empty() { out.push("What it's about: ${x.thing}") }
+    if !x.group.is_empty() { out.push("Who is behind it: ${x.group}") }
+    for r in x.people { out.push("In it: ${r.words()}") }
+    if !x.foes.is_empty() { out.push("Monsters: ${std.text.join(x.foes, ", ")}") }
+    out
+}
+
+// ── Somebody's own AI, with the whole idea ───────────────────────────────────
+
+/// What of an evening can be put in other words.
+fn Campaign.pieces_of(c: Campaign, s: scenario.Scenario, done: Staged, ids: Vec<str>) -> Vec<Piece> {
+    let out: Vec<Piece> = [Piece { what: "title", text: s.title.clone() }, Piece { what: "pitch", text: s.pitch.clone() }, Piece { what: "what they're asked", text: s.ask.clone() }, Piece { what: "what is really going on", text: s.truth.clone() }]
+    for n in 0..s.scenes.len() { out.push(Piece { what: "title of scene ${n + 1}", text: s.scenes[n].title.clone() }); out.push(Piece { what: "scene ${n + 1}", text: s.scenes[n].text.clone() }) }
+    for x in s.clues { out.push(Piece { what: "clue, one sentence", text: x.clone() }) }
+    for x in s.endings { out.push(Piece { what: "a way it can end", text: x.clone() }) }
+    let parts: Vec<str> = ["who asks for help", "who it happened to", "the villain", "a witness"]
+    for i in 0..ids.len() { out.push(Piece { what: "name of ${parts[i % 4]}", text: c.called(ids[i]) }) }
+    out.push(Piece { what: "name of the place where it ends", text: c.called(done.place) })
+    out
+}
+
+/// The question for an AI: the evening as it is, and the idea to make it about.
+pub fn Beginning.brief(b: Beginning, idea: str) -> str {
+    let lines = ""
+    for i in 0..b.pieces.len() { lines.push("[${i + 1}] (${b.pieces[i].what}) ${b.pieces[i].text.replace("\n", " ")}\n") }
+    "You are helping a game master prepare a tabletop roleplaying adventure. Below is an adventure that was made at random, in numbered pieces, and the game master's own idea. Rewrite the pieces so that the adventure is about the idea. Keep each piece doing the same job, at about the same length, and make them agree with each other. Use the idea's own names and details. Scenes 3 and 5 have a fight in them, so leave room for one. A clue is a single sentence. Names stay short.\n\n# The idea\n\n${clip(idea.trim(), MOST_IDEA)}\n\n# The pieces\n\n$lines\nAnswer with every piece and nothing else, each on one line that starts with its number in square brackets, like this:\n[1] The new text\nLeave out what is in round brackets.\n"
+}
+
+/// The evening with an AI's answer to [[Beginning.brief]] in it, or nothing if the answer hasn't the shape for it.
+pub fn Beginning.reword(b: Beginning, answer: str) -> Option<Beginning> {
+    let n = b.pieces.len()
+    let new: Vec<str> = Vec.filled(n, "")
+    let at: Option<u64> = .None
+    for line in answer.lines() {
+        let t = line.trim().replace("**", "")
+        let text = t.clone()
+        if t.starts_with("[") {
+            let close: Option<u64> = try t.find("]")
+            if close is .Some(k) {
+                let num = std.num.parse_u64(t[1..k]) ?? 0
+                at = if num > 0 && num <= n { .Some(num - 1) } else { .None }
+                text = t[k + 1..t.len()].trim()
+            }
+        }
+        let .Some(i) = at else { continue }
+        if text.is_empty() { continue }
+        new[i] = clip(if new[i].is_empty() { text } else { "${new[i]} $text" }, 2_000)
+    }
+    let got: u64 = 0
+    for x in new { if !x.is_empty() { got += 1 } }
+    if got * 2 < n { return .None }
+    // The long texts make room first, so that a name inside them isn't changed twice.
+    let swaps: Vec<(str, str, str)> = []
+    let names: Vec<(str, str)> = []
+    let out = b.clone()
+    for i in 0..n {
+        let p = b.pieces[i]
+        if new[i].is_empty() { continue }
+        let text = new[i].clone()
+        if p.what.starts_with("clue") {
+            let first = recall.sentences(text)
+            if !first.is_empty() { text = first[0].clone() }
+        }
+        if p.what.starts_with("name") {
+            text = clip(text.trim(), 60)
+            if p.what.starts_with("name of the place") || p.what == "name of the town" { names.push((p.text.clone(), text.clone())) } else {
+                names.push((p.text.clone(), text.clone()))
+                names.push((called_twice(p.text).1, called_twice(text).1))
+            }
+        } else {
+            if p.what.contains("title") { text = clip(text, 90) }
+            swaps.push((p.text.clone(), "\u{1}$i\u{2}", text.clone()))
+        }
+        out.pieces[i].text = text
+    }
+    swaps.sort_by { (x: (str, str, str), y: (str, str, str)) -> Ordering => y.0.len().cmp(x.0.len()) }
+    out.camp.reword({ t => reworded(t, swaps, names) })
+    out.title = reworded(out.title, swaps, names)
+    out.pitch = reworded(out.pitch, swaps, names)
+    out.camp.name = clip(reworded(out.camp.name, swaps, names), 90)
+    for x in mut out.holds { x = reworded(x, swaps, names) }
+    .Some(out)
+}
+
+priv fn reworded(t: str, swaps: Vec<(str, str, str)>, names: Vec<(str, str)>) -> str {
+    let out = t.clone()
+    for x in swaps { out = out.replace(x.0, x.1) }
+    for k in 0..names.len() { out = swap_word(out, names[k].0, "\u{3}$k\u{4}") }
+    for k in 0..names.len() { out = out.replace("\u{3}$k\u{4}", names[k].1) }
+    for x in swaps { out = out.replace(x.1, x.2) }
+    out
+}

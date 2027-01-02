@@ -79,3 +79,53 @@ test "another one is another one, the party can change, and a failure loses noth
     t.reply_json(only(t).0, 400, book.Problem { message: "Full up." })
     assert t.state().begin.made is .Some(_) && t.render_html().contains("Full up.") && t.render_html().contains("Start with this")
 }
+
+test "an idea is used once it's asked for, and says what it took and what it didn't" {
+    let t = bare([book.Title { id: "c1", name: "Test" }])?
+    t.send(.AskBegin(false))
+    t.reply_json(only(t).0, 200, beasts())
+    let .Some(a) = t.state().begin.made else { assert false; return }
+    let before = a.camp.clone()
+    t.send(.BeginIdea("A haunted lighthouse and a smuggler called Hobb, with pancakes"))
+    assert t.render_html().contains("Make it from my idea") && t.state().begin.made is .Some(x) && x.camp == before
+    t.send(.BeginFrom)
+    let html = t.render_html()
+    assert html.contains("The Haunted Lighthouse") && html.contains("Hobb, smuggler") && html.contains("Not used: pancakes")
+    assert !html.contains("Make it from my idea") && !html.contains("Have your AI")
+    t.send(.BeginAgain)
+    assert t.render_html().contains("The Haunted Lighthouse") && t.state().begin.made is .Some(x) && x.camp != before
+    t.send(.BeginIdea(""))
+    assert t.render_html().contains("Make one without an idea")
+    t.send(.BeginFrom)
+    assert !t.render_html().contains("Taken from your idea")
+}
+
+test "an AI of one's own writes it around the idea, and a late answer changes nothing" {
+    let t = connected()?
+    t.send(.Enter("c2"))
+    t.send(.AskBegin(false))
+    t.reply_json(only(t).0, 200, beasts())
+    t.send(.BeginAi)
+    assert t.pending_fetches().is_empty()
+    t.send(.BeginIdea("A haunted lighthouse"))
+    t.send(.BeginFrom)
+    t.send(.BeginAi)
+    t.send(.BeginAi)
+    let r = only(t)
+    assert r.1.url.starts_with("https://ai.example") && body_of(r.1).contains("A haunted lighthouse")
+    let .Some(m) = t.state().begin.made else { assert false; return }
+    let lines: Vec<str> = []
+    for i in 0..m.pieces.len() { lines.push("[${i + 1}] Words ${i}") }
+    let said = std.json.encode(std.text.join(lines, "\n"))
+    let answer = "{\"choices\":[{\"message\":{\"content\":$said},\"finish_reason\":\"stop\"}]}"
+    t.reply_text(r.0, 200, answer)
+    assert t.state().begin.made is .Some(x) && x.title == "Words 0" && t.render_html().contains("Your AI rewrote it")
+    // Another party gets other fights under the same words.
+    t.send(.BeginFor(6, 0))
+    assert t.state().begin.made is .Some(x) && x.title == "Words 0" && x.camp.party.contains("6 characters")
+    t.send(.BeginAi)
+    let late = only(t)
+    t.send(.BeginAgain)
+    t.reply_text(late.0, 200, answer)
+    assert t.state().begin.made is .Some(x) && x.title != "Words 0"
+}
