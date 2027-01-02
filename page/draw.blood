@@ -30,6 +30,7 @@ pub fn draw(s: State, mut v: web.View<Msg>) {
     if !s.demo { draw_files(s, mut v); draw_ai(s, mut v) }
     draw_dates(s, mut v)
     draw_bring(s, mut v)
+    draw_begin(s, mut v)
     draw_sheet_box(s, mut v)
 }
 
@@ -77,6 +78,7 @@ priv fn draw_home(s: State, mut v: web.View<Msg>) {
         }
         if open == 0 {
             v.p { v => v.text("Start with a campaign, then add its characters and the notes you have. Or look at one that's already going.") }
+            draw_begins(mut v)
             v.button("sample", "Look around a sample campaign", .LookAround, class: "btn quiet")
         }
         v.div(class: "home-head") { v =>

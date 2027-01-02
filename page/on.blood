@@ -69,6 +69,7 @@ priv fn once(why: Why) -> str {
         .WrapIn => "wrap",
         .MovesIn => "moves",
         .LandIn => "land",
+        .BeginIn => "begin",
         .Sample | .TakeIn => "sample",
         .Restore => "restore",
         _ => "",
@@ -95,7 +96,7 @@ priv fn State.fetch_sample(mut s: State, mut c: web.Cmds<Msg>) {
 }
 
 /// The free rules are a plain file too, asked for only when somebody wants them.
-priv fn State.fetch_rules(mut s: State, mut c: web.Cmds<Msg>) {
+pub fn State.fetch_rules(mut s: State, mut c: web.Cmds<Msg>) {
     if s.rules is .Some(_) || s.rules_asked { return }
     s.rules_asked = true
     s.rules_note = ""
@@ -388,6 +389,7 @@ priv fn State.receive(mut s: State, move n: book.Notebook, mut c: web.Cmds<Msg>)
     if !arrived.is_empty() { s.land(Address { text: if arrived.starts_with("?") { arrived.clone() } else { "?$arrived" } }, mut c) }
     s.recover(mut c)
     s.reread()
+    s.begun_anew(mut c)
 }
 
 priv fn read_kept(t: str) -> Vec<Kept> {
@@ -479,7 +481,7 @@ pub fn box_id(b: Box) -> web.Id {
 }
 
 pub fn box_key(b: Box) -> str {
-    match b { .New => "new-box", .About => "about-box", .Files => "files-box", .Dates => "dates-box", .Bring => "bring-box", .Sheet => "sheet-box", .Ai => "ai-box" }
+    match b { .Begin => "begin-box", .New => "new-box", .About => "about-box", .Files => "files-box", .Dates => "dates-box", .Bring => "bring-box", .Sheet => "sheet-box", .Ai => "ai-box" }
 }
 
 priv fn State.story_ask(s: State) -> book.Ask {
@@ -585,7 +587,7 @@ pub fn State.failed(mut s: State, why: Why, text: str) {
             s.trouble = text.clone()
         },
         .Create => s.new_note = text.clone(),
-        .Rules => { s.rules_asked = false; s.rules_note = text.clone() },
+        .Rules => { s.rules_asked = false; s.rules_note = text.clone(); s.begin_now() },
         .KeepStory | .KeepFight | .KeepMade => s.forge_note = wrong(text),
         .KeepAnswer(_) => s.ask_note = wrong(text),
         .SaveTitle => {
@@ -599,11 +601,13 @@ pub fn State.failed(mut s: State, why: Why, text: str) {
         .WrapIn => { s.wrapping = .None; s.wrap_note = wrong(text) },
         .MovesIn => { s.moving = .None; s.moves_note = wrong(text) },
         .LandIn => { s.landing = .None; s.forge_note = wrong(text) },
+        .BeginIn => { s.begin.going = .None; s.begin.note = text.clone() },
         .Picture(_) => s.saved = wrong(text),
         .SheetIn => s.sheet_note = text.clone(),
         .Sample => if s.phase == Phase.Loading { s.phase = .Broken; s.trouble = text.clone() } else { s.saved = wrong(text) },
         .TakeIn | .Restore => {
             if why is .Restore { s.restoring = false }
+            if s.begin.going is .Some(_) { s.begin.going = .None; s.begin.note = text.clone() }
             s.files_note = text.clone()
             s.saved = wrong(text)
         },
@@ -638,6 +642,7 @@ pub fn State.replied(mut s: State, move why: Why, res: web.Response, mut c: web.
             s.rules = .Some(res.json<book.Rules>()?)
             s.rules_asked = false
             if s.fight_due { s.fight_now() }
+            s.begin_now()
         },
         .KeepFight => {
             s.welcome(res.json<book.Entry>()?)
@@ -678,6 +683,7 @@ pub fn State.replied(mut s: State, move why: Why, res: web.Response, mut c: web.
         },
         .WrapIn => s.wrapped(res.json<Vec<book.Entry>>()?, mut c),
         .MovesIn => s.moved(res.json<Vec<book.Entry>>()?, mut c),
+        .BeginIn => s.begun(res.json<Vec<book.Entry>>()?, mut c),
         .LandIn => s.landed(res.json<Vec<book.Entry>>()?, mut c),
         .Picture(id) => {
             let name = res.json<book.Saved>()?.name
@@ -1271,6 +1277,10 @@ pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
             let none: Vec<WrapText> = []
             if s.wraps.is_empty() { s.wraps = std.json.decode<Vec<WrapText>>(t) ?? none }
         },
+        .AskBegin(long) => s.ask_begin(long, mut c),
+        .BeginFor(players, level) => s.begin_for(if players > 0 { .Some(players) } else { .None }, if level > 0 { .Some(level) } else { .None }),
+        .BeginAgain => s.begin_again(),
+        .BeginKeep => s.begin_keep(mut c),
         .AskBring => {
             s.saves.hurry()
             s.drafts = []

@@ -43,6 +43,9 @@ by reading the text, and rolls encounters, items and plots out of them. Initiati
 - **A whole land** grows a whole region from one number: towns that live on what the land gives, 120 years in which one thing
   leads to another, the powers that came out of it, and people whose lives turned on those events. Open a town, then somebody in it. Keep
   one person or the whole land, and go back in from the region's page with **Look closer**.
+- **Nothing yet?** An empty notebook offers a one-shot or a whole campaign for your number of players and their level. You see
+  what it is before you keep it, and then it's ordinary pages: scenes, people, maps, fights, a secret with clues and a page to
+  run the evening from.
 - **Random tables** of your own roll from the same page. Number the lines to make some likelier, and put the name of
   another table in {braces} to roll on that one too.
 - **Bring in notes** reads text or Markdown you already have and suggests what each part is. You check it before it's added.
@@ -107,6 +110,7 @@ Everything is Blood, including the page, which runs in the browser as WebAssembl
 | `libs/folk` | Library: names for people, towns and inns, and quick characters, from a seed |
 | `libs/world` | Library: a region's history, powers, towns and people, grown from a seed on an `atlas` map |
 | `libs/yarn` | Library: sentences grown from small parts, where a later line can answer an earlier one |
+| `libs/scenario` | Library: one evening's adventure for a tabletop game, from who and where: what went wrong, what is behind it, five scenes, clues and endings |
 | `libs/atlas` | Library: maps of dungeons, towns and regions as SVG, from a seed |
 | `libs/trove` | Library: items, treasure, tavern and villain details, from a seed |
 | `libs/rolls` | Library: random tables written as plain lines, with ranges and tables inside tables |

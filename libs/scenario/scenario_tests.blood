@@ -1,0 +1,38 @@
+namespace scenario
+
+fn cast() -> Cast {
+    Cast { patron: ("Anna Ashdown", "Anna"), victim: ("Bo Birch", "Bo"), culprit: ("Cass Crowe", "Cass"), witness: ("Dell Drew", "Dell"), town: "Eastwick", place: "The Salt Cellars" }
+}
+
+test "every case and every twist has all of its rules, and they speak only of who is there" {
+    let y = rules()
+    let out: Vec<str> = []
+    for f in y.faults(["patron", "victim", "culprit", "witness", "town", "place", "thing"]) { out.push(f.clone()) }
+    assert out.is_empty()
+    for c in CASES { for r in ["title", "pitch", "open", "ask", "find", "turn", "lair", "stand", "won", "lost", "clue"] { assert y.ways("$c.$r") >= 3 } }
+    for t in TWISTS { for r in ["truth", "clue", "stand", "end"] { assert y.ways("$t.$r") >= 2 } }
+}
+
+test "any case goes with any twist, and nothing is left unsaid" {
+    for c in CASES {
+        for t in TWISTS {
+            let s = plan(7, cast(), [c.clone()], [t.clone()])
+            assert s.case == c && s.twist == t && s.scenes.len() == 5 && s.clues.len() == 3 && s.endings.len() == 3
+            let all = "${s.title}. ${s.pitch} ${s.ask} ${s.reward}. ${s.truth} ${std.text.join(s.clues, " ")} ${std.text.join(s.endings, " ")}"
+            for x in s.scenes { all.push(" ${x.title}. ${x.text}"); assert !x.title.is_empty() && x.minutes > 0 }
+            assert !all.contains("{") && !all.contains("}") && !all.contains("  ") && !all.contains("..") && !all.contains(" .")
+            // All of them have a part in it, and there's a place to go.
+            for n in ["Anna", "Bo", "Cass", "Dell", "the Salt Cellars"] { assert std.text.lower(all).contains(std.text.lower(n)) }
+            assert s.clues[0] != s.clues[2]
+        }
+    }
+}
+
+test "the same seed gives the same evening, and others don't" {
+    let a = plan(5, cast(), CASES, TWISTS)
+    let b = plan(5, cast(), CASES, TWISTS)
+    assert a.title == b.title && a.scenes[4].text == b.scenes[4].text && a.truth == b.truth
+    let seen: Map<str, bool> = Map.new<str, bool>()
+    for n in 0..200 { let s = plan(n, cast(), CASES, TWISTS); seen.insert("${s.pitch}${s.scenes[3].text}${s.truth}${s.scenes[4].text}", true) }
+    assert seen.len() >= 198
+}

@@ -1,6 +1,6 @@
 Workspace {
     toolchain: "0.0.30"
-    members: ["libs/mentions", "libs/drafts", "libs/recall", "libs/folk", "libs/atlas", "libs/almanac", "libs/weave", "libs/trove", "libs/world", "libs/yarn", "libs/rolls", "libs/pdfform", "libs/tabletop", "libs/srd", "libs/beyond", "book", "page", "page/wasm", "page/demo_wasm", "server"]
+    members: ["libs/mentions", "libs/drafts", "libs/recall", "libs/folk", "libs/atlas", "libs/almanac", "libs/weave", "libs/trove", "libs/world", "libs/yarn", "libs/scenario", "libs/rolls", "libs/pdfform", "libs/tabletop", "libs/srd", "libs/beyond", "book", "page", "page/wasm", "page/demo_wasm", "server"]
     grants: [
         Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] }
         Grant { via: ["http", "tls"], source: .Blood, caps: [.Fs] }

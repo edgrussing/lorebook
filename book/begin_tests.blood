@@ -1,0 +1,86 @@
+namespace book
+
+const GANG: Vec<(str, str, u64)> = [("Wolf", "Beast", 2), ("Thug", "Humanoid", 4), ("Skeleton", "Undead", 2), ("Scrap Golem", "Construct", 8), ("Ogre", "Giant", 16), ("Imp", "Fiend", 8), ("Sprite", "Fey", 2), ("Gray Slime", "Ooze", 4), ("Gawker", "Aberration", 8), ("Bramble", "Plant", 2), ("Hook Beast", "Monstrosity", 8)]
+
+fn gang() -> Rules {
+    let r = Rules {}
+    for g in GANG { r.beasts.push(Beast { name: g.0.clone(), kind: g.1.clone(), cr: tabletop.Cr { eighths: g.2 }, text: "" }) }
+    r
+}
+
+/// It can be kept, nothing points nowhere, no line has a hole in it, and a secret has a way to find it out.
+fn sound(b: Beginning) {
+    let c = b.camp
+    let fine = true
+    c.check() catch { _ => { fine = false } }
+    assert fine && !b.title.is_empty() && !b.pitch.is_empty()
+    for e in c.entries {
+        assert !"${e.name} ${e.summary} ${e.body} ${e.detail("clues")} ${e.detail("reward")} ${e.detail("steps")}".contains("{")
+        for id in e.points_at() { assert c.index_of(id) is .Some(_) }
+        if e.kind == "secret" { assert e.clues().len() == 3 }
+        if !statuses(e.kind).is_empty() { assert statuses(e.kind).contains(e.status) }
+    }
+    let shelf = Shelf {}
+    let _at: u64 = shelf.take_in(c) catch { _ => { fine = false; 0 } }
+    assert fine && shelf.entries.len() == c.entries.len()
+}
+
+fn how_many(c: Campaign, kind: str) -> u64 {
+    let n: u64 = 0
+    for e in c.entries { if e.kind == kind { n += 1 } }
+    n
+}
+
+test "an evening has everything it takes, whatever the seed" {
+    let titles: Vec<str> = []
+    for seed in 0..12u64 {
+        let b = begin(BeginAsk { seed, levels: [3, 3, 3, 3] }, gang())
+        sound(b)
+        let c = b.camp
+        assert how_many(c, "encounter") == 5 && how_many(c, "npc") == 4 && how_many(c, "place") == 2
+        assert how_many(c, "quest") == 1 && how_many(c, "secret") == 1 && how_many(c, "item") == 1 && how_many(c, "note") == 1
+        // Two of the scenes are fights, and they are measured for this party.
+        let fights: u64 = 0
+        for e in c.entries { if e.kind == "encounter" && e.body.contains("for levels 3, 3, 3, 3.") { fights += 1 } }
+        assert fights == 2
+        if !titles.contains(b.title) { titles.push(b.title.clone()) }
+    }
+    assert titles.len() >= 10
+}
+
+test "the same seed begins the same way, and only the fights depend on the party" {
+    let a = begin(BeginAsk { seed: 5, levels: [1, 1, 1] }, gang())
+    let b = begin(BeginAsk { seed: 5, levels: [1, 1, 1] }, gang())
+    let c = begin(BeginAsk { seed: 5, levels: [9, 9, 9] }, gang())
+    assert a.camp == b.camp && a.camp != c.camp && a.title == c.title
+    for i in 0..a.camp.entries.len() { if a.camp.entries[i].kind != "encounter" { assert a.camp.entries[i] == c.camp.entries[i] } }
+}
+
+test "without monsters the fights say so" {
+    let b = begin(BeginAsk { seed: 3, levels: [2, 2] }, Rules {})
+    sound(b)
+    let left: u64 = 0
+    for e in b.camp.entries { if e.body.contains("Pick the monsters") { left += 1 } }
+    assert left == 2
+}
+
+test "a campaign is a land, a villain with a plan and three different adventures" {
+    for seed in [1u64, 2, 7] {
+        let b = begin(BeginAsk { long: true, seed, levels: [1, 1, 1, 1] }, gang())
+        sound(b)
+        let c = b.camp
+        assert how_many(c, "quest") == 3 && how_many(c, "secret") == 4 && how_many(c, "clock") == 1 && how_many(c, "encounter") == 5 && how_many(c, "note") == 1
+        // The land is the same one when it is looked at closer.
+        let .Some(w) = c.land_of(c.entries[0]) else { assert false; return }
+        assert w.name == b.title
+        for t in w.towns { let there = false; for e in c.entries { if e.kind == "place" && e.name == t.name { there = true } }; assert there }
+        // Whoever is behind the clock is behind a secret too, and somebody real.
+        for e in c.entries {
+            if e.kind != "clock" { continue }
+            assert c.index_of(e.who) is .Some(_) && e.steps().len() >= 3
+            let known = false
+            for x in c.entries { if x.kind == "secret" && x.who == e.who { known = true } }
+            assert known
+        }
+    }
+}

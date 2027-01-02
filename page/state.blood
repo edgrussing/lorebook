@@ -50,7 +50,7 @@ pub enum Again { No, Load }
 @derive(std.Json, Eq)
 pub struct Kept { pub entry: book.Entry, pub set_aside: bool = false }
 
-pub enum Why { Load, Create, KeepStory, KeepMade, KeepAnswer(u64), SaveTitle, SaveCalendar, Picture(str), SheetIn, Rules, KeepFight, Sample, TakeIn, BringIn, WrapIn, MovesIn, LandIn, Restore, Ask, Poll, OwnAi, TryAi }
+pub enum Why { Load, Create, KeepStory, KeepMade, KeepAnswer(u64), SaveTitle, SaveCalendar, Picture(str), SheetIn, Rules, KeepFight, Sample, TakeIn, BringIn, WrapIn, MovesIn, LandIn, BeginIn, Restore, Ask, Poll, OwnAi, TryAi }
 
 /// How many creatures are listed at first.
 pub const FEW: u64 = 12
@@ -254,6 +254,8 @@ pub struct State {
     pub land: Option<Land>
     pub land_number: str
     pub landing: Option<Landing>
+    /// A one-shot or a campaign for an empty notebook.
+    pub begin: Beginning
     pub forge_note: Note
     pub seed: u64
 
@@ -281,7 +283,7 @@ pub fn blank(move _p: ()) -> State {
         jot: "", jot_note: Note {}, bring: "", drafts: [], left_out: [], bring_note: "", wraps: [], hints: [], wrap_read: false, wrap_note: Note {}, wrapping: .None, moves: [], moves_note: Note {}, moving: .None, table: "", drawn: .None,
         sheet_found: .None, sheet_for: "", sheet_note: "", sheet_open: false, amount: "", sheet_before: .None,
         rules: .None, rules_asked: false, rules_note: "", hunt: book.Hunt {}, beasts_shown: FEW, beast_open: "", levels: .None, hard: .Moderate, foes: [], hoard: true, owner: 1, loot: .None,
-        place: "", mood: "any", encounter: .None, held: [], extra: "", story: .None, making: .Encounter, walk: "any", person: .None, sort: "any", made: .None, names: Names {}, fight_due: false, map_kind: "dungeon", rolled: .None, map_for: "", shown: .None, land: .None, land_number: "", landing: .None, forge_note: Note {}, seed: 1,
+        place: "", mood: "any", encounter: .None, held: [], extra: "", story: .None, making: .Encounter, walk: "any", person: .None, sort: "any", made: .None, names: Names {}, fight_due: false, map_kind: "dungeon", rolled: .None, map_for: "", shown: .None, land: .None, land_number: "", landing: .None, begin: Beginning {}, forge_note: Note {}, seed: 1,
         question: "", found: .None, ask_note: Note {}, asking: .None, ai: book.Ai {}, ai_typed: book.Ai {}, ai_keep: true, ai_note: Note {}, ai_tried: .None, answers: [],
     }
 }
@@ -291,7 +293,7 @@ pub fn blank(move _p: ()) -> State {
 pub enum Field { Name, Aka, Summary, Body, Status, Session, Player, Campaign, Date }
 
 @derive(Copy, Eq, Show)
-pub enum Box { New, About, Files, Dates, Bring, Sheet, Ai }
+pub enum Box { Begin, New, About, Files, Dates, Bring, Sheet, Ai }
 
 @derive(Copy, Eq, Show)
 pub enum AiField { Address, Model, Key }
@@ -378,6 +380,12 @@ pub enum Msg {
     Jot(str)
     KeepJot
     AskBring
+    /// A whole campaign, or one evening.
+    AskBegin(bool)
+    /// For this many players of this level. 0 leaves that as it is.
+    BeginFor(u64, u64)
+    BeginAgain
+    BeginKeep
     Bring(str)
     PickNotes
     NotesRead(Result<Vec<web.FileData>, web.FileError>)
