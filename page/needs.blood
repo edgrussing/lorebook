@@ -97,7 +97,7 @@ pub fn draw_needs(s: State, mut v: web.View<Msg>) {
         v.div(class: "needs") { v =>
             for n in NEEDS {
                 let key = "need-${word_of(n.what)}"
-                let class = "need ${hue(n.what)}"
+                let class = "need ${hue(n.what)} of-${word_of(n.what)}"
                 v.button_with(key, .Need(n.what), class: class) { v =>
                     v.el("b") { v => v.text(n.name) }
                     v.small { v => v.text(n.gives) }

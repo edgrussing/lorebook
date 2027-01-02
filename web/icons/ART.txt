@@ -1,16 +1,16 @@
-The woodcuts (art-*.webp)
+The pictures (art-*.webp)
 
-They are cut out of page scans in the Biodiversity Heritage Library, which marks both books as public domain.
-Use them freely. LICENSE.txt in this folder is about the logo and doesn't apply to them.
+Every picture here except art-knot was made by AI, not drawn by a person: with ElevenLabs Image & Video
+(model gpt-image-2.5-sunburst), in January 2027, for Lorebook. They were then cut out and made smaller.
+They are not covered by this repository's MIT license. Their use is subject to the terms of ElevenLabs
+(https://elevenlabs.io/terms-of-use and https://elevenlabs.io/image-and-video-terms) and of the maker of the model.
 
-Ulisse Aldrovandi, Serpentum et draconum historiae libri duo, Bologna 1640.
+  art-person, name, fight, tavern, rumor, scene, map, treasure, item, plot, land    what each generator makes
+  art-tiles                    details of those, side by side, in the order of --at in web/style.css
+  art-dragon                   the opening screen, "I need..." and an empty notebook
+  art-story, people, world     the three kinds of notes
+  art-compass                  under every map
+
+art-knot is an ornament from Ulisse Aldrovandi, Serpentum et draconum historiae libri duo, Bologna 1640, scan 329,
 Smithsonian Libraries and Archives, https://www.biodiversitylibrary.org/item/130554
-  art-wyvern      scan 438
-  art-serpent     scan 437
-  art-cockatrice  scan 80
-  art-coil        scan 316
-  art-knot        scan 329
-
-Ulisse Aldrovandi, Monstrorum historia, Bologna 1642.
-Smithsonian Libraries and Archives, https://www.biodiversitylibrary.org/item/250678
-  art-trees       scan 679
+The library marks that book as public domain.

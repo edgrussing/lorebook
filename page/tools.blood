@@ -77,7 +77,8 @@ pub fn make_of(m: Making) -> str {
 }
 
 pub fn draw_forge(s: State, mut v: web.View<Msg>) {
-    v.div(key: "forge", id: "pane-forge", class: "page scroll") { v =>
+    let class = "page scroll of-${word_of(s.making)}"
+    v.div(key: "forge", id: "pane-forge", class: class) { v =>
         v.button("to-needs", "‹ I need…", .Go(.Overview), class: "link")
         v.h2 { v => v.text(need_of(s.making)) }
         match s.making {

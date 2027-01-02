@@ -848,7 +848,8 @@ priv fn State.need(mut s: State, what: Making, mut c: web.Cmds<Msg>) {
     s.mood = "any"
     s.roll()
     // On a phone the choices above would hide it.
-    c.scroll_into_view(.Select("#pane-forge .parts"), web.ScrollIntoViewOptions { block: .Start })
+    let made = if s.making == Making.Map { "#pane-forge .map" } else { "#pane-forge .parts" }
+    c.scroll_into_view(.Select(made), web.ScrollIntoViewOptions { block: .Start })
 }
 
 /// One more of `f` in the fight.
