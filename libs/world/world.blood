@@ -64,6 +64,8 @@ pub struct Omen { pub trouble: str, pub town: u64, pub text: str, pub because: O
 
 pub struct World {
     pub seed: u64,
+    /// Which way of telling it was grown with. See [[EDITION]].
+    pub edition: u64,
     pub name: str,
     pub about: str,
     /// The year it is.
@@ -75,7 +77,14 @@ pub struct World {
     pub omens: Vec<Omen>,
     /// The tellings that have been used.
     priv told: Vec<str>,
+    /// What the later editions tell it with.
+    priv saga: yarn.Yarn,
+    priv lines: yarn.Told,
 }
+
+/// The newest way of telling a world. The first had whole tellings to choose from, and the second grows them from parts.
+/// A world that somebody kept has to be grown with the edition it had, or its history changes.
+pub const EDITION: u64 = 2
 
 /// The map a world stands on, as an [[atlas]] recipe.
 pub fn recipe(seed: u64) -> str { atlas.recipe("region", seed) }
@@ -250,8 +259,61 @@ priv fn World.happen(mut w: World, mut rng: std.rand.Rng, year: i64, trouble: st
     if fresh.is_empty() { fresh = move ways }
     let pick = fresh[rng.below(fresh.len())].clone()
     w.told.push(pick.1.clone())
+    if w.edition > 1 {
+        // The same things happen in every edition. Only the words differ, so they have luck of their own.
+        let luck = rng_of(w.seed, 11, at)
+        // These put somebody in charge, and it's the same somebody in every edition.
+        let rises = RISES.contains(trouble)
+        let named = w.worded(pick.1, town, ruler, other, who, ship).contains(who)
+        let f = w.facts(mut luck, town, ruler, other, if rises && !named { "" } else { who }, ship, lost, trouble)
+        if because is .Some(k) { f.name("cause", w.events[k].title); f.tag("cause") }
+        let plain = luck.below(7) > 0
+        let name = if plain { "{$trouble.title}" } else { "{years}" }
+        // Told in one go, so that the title knows what it is the title of.
+        let both = std.text.split(w.say(mut luck, f, "{$trouble.event}~$name"), "~")
+        let text = both[0].clone()
+        let title = both[1].clone()
+        if rises && named && !text.contains(who) { text.push(" ${w.say(mut luck, f, "{$trouble.rise}")}") }
+        // Nobody is in the title who isn't in the story.
+        if !text.contains(who) && title.contains(who) {
+            let without = w.facts(mut luck, town, ruler, other, "", ship, lost, trouble)
+            title = w.say(mut luck, without, name)
+        }
+        w.record(year, trouble, town, title, text, because, ruler, other, lost, who)
+        return
+    }
     let text = w.worded(pick.1, town, ruler, other, who, ship)
     let title = w.worded(pick.0, town, ruler, other, who, ship)
+    w.record(year, trouble, town, title, text, because, ruler, other, lost, who)
+}
+
+/// What people do to each other, rather than what befalls them, and what nobody minded.
+priv const QUARRELS: Vec<str> = ["war", "raid", "crown", "uprising", "trial", "feud", "debt", "wedding"]
+/// What puts somebody in charge.
+priv const RISES: Vec<str> = ["crown", "uprising", "cult"]
+priv const GLAD: Vec<str> = ["wedding", "miracle", "boom"]
+
+/// What the rules may speak of.
+priv fn World.facts(w: World, mut rng: std.rand.Rng, town: u64, ruler: u64, other: u64, who: str, ship: str, lost: bool, trouble: str) -> yarn.Facts {
+    let t = w.towns[town]
+    let f = yarn.Facts.new()
+    f.name("town", t.name)
+    f.name("near", if t.near.is_empty() { "the next valley" } else { w.towns[t.near[0]].name })
+    f.name("ruler", w.powers[ruler].name)
+    f.name("other", w.powers[other].name)
+    if !who.is_empty() { f.person("who", who, std.text.split(who, " ")[0]) }
+    let witness = folk.full_name(mut rng, folk.one_of(mut rng, folk.STYLES))
+    f.person("witness", witness, std.text.split(witness, " ")[0])
+    f.name("trade", trade_word(t.living.goods))
+    f.name("ship", ship)
+    for x in [("lost", lost), ("river", t.site.river), ("harbor", t.site.harbor), ("hills", t.site.hills), ("hungry", t.grain <= 2), ("lawless", t.order <= 2), ("rich", t.silver >= 7), ("poor", t.silver <= 1), ("small", t.people <= 3), ("quarrel", QUARRELS.contains(trouble)), ("glad", GLAD.contains(trouble))] { if x.1 { f.tag(x.0) } }
+    f
+}
+
+priv fn World.say(mut w: World, mut rng: std.rand.Rng, f: yarn.Facts, text: str) -> str { w.saga.tell(mut rng, mut w.lines, f, text) }
+
+/// Writes it down, with what it changes.
+priv fn World.record(mut w: World, year: i64, trouble: str, town: u64, move title: str, text: str, because: Option<u64>, ruler: u64, other: u64, lost: bool, who: str) {
     for e in w.events { if e.title == title { title = "$title of $year"; break } }
     w.events.push(Event { year, trouble: trouble.clone(), town, title, text: text.clone(), because, ruler, other, lost, who: if text.contains(who) { who.clone() } else { "" } })
     if lost {
@@ -264,13 +326,16 @@ priv fn World.happen(mut w: World, mut rng: std.rand.Rng, year: i64, trouble: st
     w.suffer(town, trouble)
 }
 
+/// Grows world `seed` as the first edition told it.
+pub fn grow(seed: u64, now: i64) -> World { grow_as(1, seed, now) }
+
 /// Grows world `seed`. `now` is the year it is there, or 0 to let the world choose.
-pub fn grow(seed: u64, now: i64) -> World {
+pub fn grow_as(edition: u64, seed: u64, now: i64) -> World {
     let m = atlas.draw("region", seed)
     let rng = rng_of(seed, 1, 0)
     let chosen = 400 + rng.below(1100).to_i64()
     let today = if now > 0 { now } else { chosen }
-    let w = World { seed, name: m.name.clone(), about: m.about.clone(), now: today, towns: [], powers: [], events: [], omens: [], told: [] }
+    let w = World { seed, edition, name: m.name.clone(), about: m.about.clone(), now: today, towns: [], powers: [], events: [], omens: [], told: [], saga: if edition > 1 { saga() } else { yarn.Yarn.new() }, lines: yarn.Told.new() }
     let used: Vec<str> = []
     for i in 0..m.sites.len() {
         let s = m.sites[i]
@@ -371,6 +436,12 @@ pub fn grow(seed: u64, now: i64) -> World {
 priv fn World.foresee(mut w: World, mut rng: std.rand.Rng, trouble: str, town: u64, because: Option<u64>) {
     let other = w.rival(mut rng, town, match trouble { "raid" => ["band"], "debt" => ["guild"], "wedding" | "crown" => ["house"], _ => [] })
     let text = w.worded(folk.one_of(mut rng, signs(trouble)), town, w.towns[town].ruler, other, "", "")
+    if w.edition > 1 {
+        let luck = rng_of(w.seed, 12, w.omens.len())
+        let who = folk.full_name(mut luck, folk.one_of(mut luck, folk.STYLES))
+        let f = w.facts(mut luck, town, w.towns[town].ruler, other, who, "", false, trouble)
+        text = w.say(mut luck, f, "{$trouble.omen}")
+    }
     w.omens.push(Omen { trouble: trouble.clone(), town, text, because })
 }
 
@@ -428,6 +499,7 @@ pub fn World.stances(w: World, power: u64) -> Vec<Stance> {
 
 /// What a power is after, and why, from its own past.
 pub fn World.aim(w: World, power: u64) -> str {
+    if w.edition > 1 { return w.aim_from_parts(power) }
     let p = w.powers[power]
     let rng = rng_of(w.seed, 7, power)
     let holds: Vec<u64> = []
@@ -452,4 +524,26 @@ pub fn World.aim(w: World, power: u64) -> str {
     let pick = folk.one_of(mut rng, choices)
     if !first.is_empty() && rng.below(3) == 0 { return put("To keep what they won in {title}, now that the ones who remember it are dying.", "{title}", first) }
     pick
+}
+
+priv fn World.aim_from_parts(w: World, power: u64) -> str {
+    let p = w.powers[power]
+    let rng = rng_of(w.seed, 7, power)
+    let other = w.rival(mut rng, p.seat, [])
+    let f = w.facts(mut rng, p.seat, w.towns[p.seat].ruler, if other == power { w.towns[p.seat].ruler } else { other }, "", "", false, "")
+    f.name("goods", w.towns[p.seat].living.goods.replace("its ", "the "))
+    let what = p.kind.clone()
+    if p.from is .Some(i) { f.name("first", w.events[i].title); f.tag("first") }
+    for k in 0..w.events.len() {
+        let e = w.events[w.events.len() - 1 - k]
+        // A lost town comes before everything else.
+        if e.lost && e.ruler == power && w.towns[e.town].ruler != power {
+            f.name("lost.town", w.towns[e.town].name)
+            f.name("loss", e.title)
+            what = "robbed"
+            break
+        }
+    }
+    let told = yarn.Told.new()
+    w.saga.tell(mut rng, mut told, f, "{$what.aim}")
 }

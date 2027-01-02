@@ -1,0 +1,64 @@
+namespace world
+
+test "every rule can always be told, and speaks only of what is known" {
+    let y = saga()
+    let out: Vec<str> = []
+    for f in y.faults(["town", "near", "ruler", "other", "who", "witness", "trade", "ship", "cause", "goods", "first", "lost.town", "loss"]) { out.push(f.clone()) }
+    // A fight for a seat is either lost or not, so its lines all say which.
+    assert out == ["crown.act: every line has a condition"]
+    for t in folk.TROUBLES { assert y.ways("$t.event") > 1_000_000 && y.ways("$t.title") >= 7 }
+}
+
+test "both editions have the same things happen, in other words" {
+    for seed in 0..6 {
+        let a = grow_as(1, seed, 900)
+        let b = grow_as(2, seed, 900)
+        assert a.events.len() == b.events.len() && a.omens.len() == b.omens.len() && a.powers.len() == b.powers.len()
+        for i in 0..a.events.len() { assert a.events[i].year == b.events[i].year && a.events[i].trouble == b.events[i].trouble && a.events[i].town == b.events[i].town && a.events[i].lost == b.events[i].lost }
+        for t in 0..a.towns.len() { assert a.towns[t].ruler == b.towns[t].ruler }
+        // The same people live there, and the same ones are in charge.
+        for p in 0..a.powers.len() { assert a.powers[p].head == b.powers[p].head }
+        for n in 0..8 { assert a.person(0, n).name == b.person(0, n).name }
+    }
+}
+
+test "a history told from parts has no holes, and only the years follow the calendar" {
+    for seed in 0..20 {
+        let w = grow_as(2, seed, 1000)
+        let later = grow_as(2, seed, 1400)
+        let titles: Vec<str> = []
+        for i in 0..w.events.len() {
+            let e = w.events[i]
+            assert !e.text.contains("{") && !e.title.contains("{") && !e.text.contains("  ") && e.text.ends_with(".") && !titles.contains(e.title)
+            assert later.events[i].trouble == e.trouble && later.events[i].town == e.town
+            titles.push(e.title.clone())
+            // Whoever won a seat is named, and leads from then on.
+            if e.trouble == "crown" && !e.lost { assert !e.who.is_empty() }
+        }
+        for o in w.omens { assert !o.text.contains("{") && !o.text.is_empty() }
+        for p in 0..w.powers.len() { let a = w.aim(p); assert !a.contains("{") && a.starts_with("To ") && a.ends_with(".") }
+    }
+}
+
+test "two lands hardly ever tell a thing the same way" {
+    let seen: Map<str, bool> = Map.new<str, bool>()
+    let all: u64 = 0
+    for seed in 100..120 { for e in grow_as(2, seed, 1000).events { all += 1; seen.insert(e.text.clone(), true) } }
+    assert seen.len() == all
+}
+
+/// As in the test for the first edition: a change to the rules changes lands that people have kept. Then it's time for a
+/// third edition, with the second left as it is.
+test "lands kept with the second edition still grow the same" {
+    let sum: u64 = 7
+    for seed in 0..5 {
+        let w = grow_as(2, seed, 1000)
+        let text = w.name.clone()
+        for e in w.events { text.push("${e.year}${e.title}${e.text}") }
+        for o in w.omens { text.push(o.text) }
+        for p in 0..w.powers.len() { text.push("${w.powers[p].name}${w.powers[p].head}${w.aim(p)}") }
+        for n in 0..15 { let p = w.person(0, n); text.push("${p.name}${p.role}${p.story}${p.secret}"); for b in p.bonds { text.push(b.line) } }
+        for i in 0..text.len() { sum = sum.wrapping_mul(1099511628211).wrapping_add(text.byte(i).to_u64()) }
+    }
+    assert sum == 2049140509113408423
+}

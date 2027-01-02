@@ -1,0 +1,13 @@
+namespace page
+
+test "an address from before the second edition opens the land it was" {
+    let t = land_page()?
+    assert t.state().land is .Some(l) && l.w.edition == world.EDITION && l.address().contains(".2")
+    let old: State = t.state().to_owned()
+    let s = old.clone()
+    assert s.land_at("land-42-900-1")
+    assert s.land is .Some(l) && l.w.edition == 1 && l.w.now == 900 && l.address() == "land-42-900-1"
+    assert s.land_at("land-42-900.2-1-5")
+    assert s.land is .Some(l) && l.w.edition == 2 && l.address() == "land-42-900.2-1-5"
+    assert !s.land_at("land-42-900.9") && !s.land_at("land-4.2-900") && !s.land_at("land-42-900.x")
+}
