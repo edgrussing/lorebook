@@ -60,11 +60,14 @@ priv fn draw_home(s: State, mut v: web.View<Msg>) {
             .Broken => { draw_empty("The notebook didn't open", s.trouble, mut v); return },
             .Open => (),
         }
+        let away: u64 = 0
+        let none_yet = true
+        for t in s.shelf.campaigns { if !t.away { none_yet = false } }
         v.div(class: "home-head") { v =>
             v.h2 { v => v.text("Campaigns") }
-            v.button("new-campaign", "New campaign", .AskTitle(""), class: "btn gold")
+            // With nothing here yet, the two ways to begin below are what stands out.
+            v.button("new-campaign", "New campaign", .AskTitle(""), class: if none_yet { "btn" } else { "btn gold" })
         }
-        let away: u64 = 0
         let open: u64 = 0
         v.div(class: "cards", key: "campaigns") { v =>
             for t in s.shelf.campaigns {
@@ -85,7 +88,7 @@ priv fn draw_home(s: State, mut v: web.View<Msg>) {
             v.h2 { v => v.text("Characters") }
             v.div(class: "row") { v =>
                 v.button("import-character", "Import from D&D Beyond", .AskSheet(""), class: "btn quiet")
-                v.button("new-character", "New character", .AskNew("character", ""), class: "btn gold")
+                v.button("new-character", "New character", .AskNew("character", ""), class: "btn")
             }
         }
         let any = false
@@ -245,7 +248,8 @@ priv fn rows_of(s: State, kind: str, wanted: str) -> Vec<u64> {
 priv fn draw_group(s: State, kind: str, title: str, rows: Vec<u64>, wanted: str, mut v: web.View<Msg>) {
     let searching = !wanted.is_empty()
     let open = searching || !s.folded.contains(kind)
-    v.div(key: kind) { v =>
+    let hue = if kind == "bin" { "" } else { hue_of(kind) }
+    v.div(key: kind, class: hue) { v =>
         v.div(class: "group") { v =>
             v.button_with("fold", .Fold(kind.clone()), class: "fold") { v =>
                 v.aria(.Expanded(open))
@@ -341,14 +345,16 @@ priv const NO_SESSION: Vec<str> = ["character", "clock", "monster", "god", "rule
 
 /// Keyed by entry, so that the cursor, the scroll position and undo start afresh with each one.
 priv fn draw_editor(s: State, e: book.Entry, mut v: web.View<Msg>) {
-    let choices = book.statuses(e.kind)
     v.div(key: e.id, id: "editor") { v =>
         v.div(class: "editor-top") { v =>
             if !s.here.is_empty() { v.button("to-notes", "‹ Notes", .Go(.List), class: "link to-notes") }
             if s.shelf.index_of(e.owner) is .Some(w) {
                 v.button("writer", "${s.shelf.entries[w].name}'s note", .Open(e.owner.clone()), class: "kind link")
             } else {
-                v.span(class: "kind") { v => v.text(book.kind_name(e.kind)) }
+                let class = "kind ${hue_of(e.kind)}"
+                v.span(class: class) { v =>
+                    v.text(if OVER.contains(e.status) { "${book.kind_name(e.kind)}, ${e.status}" } else { book.kind_name(e.kind) })
+                }
             }
             if (e.kind == "session" || e.kind == "event") && !s.here.is_empty() {
                 v.button("see-timeline", "See it on the timeline", .Timeline, class: "link")
@@ -370,37 +376,6 @@ priv fn draw_editor(s: State, e: book.Entry, mut v: web.View<Msg>) {
         // A character with a sheet is opened to play, so the sheet comes before what is set up once.
         let played = e.kind == "character" && e.sheet is .Some(_)
         if played { draw_sheet(s, e, mut v) }
-        v.div(class: "fields") { v =>
-            if e.kind != "session" {
-                v.label { v =>
-                    v.text("Also called ")
-                    v.field("f-aka", "", e.aka, autocomplete: "off", placeholder: "Other names, with commas") { move t => .Edit(.Aka, t) }
-                }
-            }
-            if !choices.is_empty() {
-                v.label(class: "small") { v =>
-                    v.text(if e.kind == "faction" { "Toward the party " } else { "Status " })
-                    v.select(key: "f-status") { v =>
-                        v.on_change { move t => .Edit(.Status, t) }
-                        if !choices.contains(e.status) { v.option(e.status, "Not set", true) }
-                        for c in choices { v.option(c, upper_first(c), c == e.status) }
-                    }
-                }
-            }
-            // A note that goes everywhere has no session: each campaign counts its own.
-            if e.campaign.is_empty() || NO_SESSION.contains(e.kind) { return }
-            v.label(class: "small") { v =>
-                v.text(if e.kind == "session" || e.kind == "note" || e.kind == "event" || e.kind == "encounter" { "Session " } else { "From session " })
-                let n = if e.session == 0 { "" } else { "${e.session}" }
-                v.field("f-session", "", n, kind: .Number, inputmode: "numeric", attrs: [("min", "0"), ("max", "9999")]) { move t => .Edit(.Session, t) }
-            }
-        }
-        if e.kind == "session" || e.kind == "event" || e.kind == "encounter" {
-            v.label(key: "date") { v =>
-                v.text("Date in the world ")
-                v.field("f-date", "", e.date, autocomplete: "off", placeholder: if e.kind == "event" { "12 Harvest, 1042, or 300 years ago" } else { "12 Harvest, 1042" }, attrs: [("maxlength", "200")]) { move t => .Edit(.Date, t) }
-            }
-        }
         if !book.who_title(e.kind).is_empty() { draw_who(s, e, mut v) }
         if e.kind == "clock" { draw_clock(e, mut v) }
         if e.kind == "table" { draw_table(s, e, mut v) }
@@ -452,6 +427,45 @@ priv fn draw_editor(s: State, e: book.Entry, mut v: web.View<Msg>) {
         }
         if after { draw_details(e, mut v) }
         if e.kind == "secret" { draw_clues(s, e, mut v) }
+        draw_facts(e, mut v)
+    }
+}
+
+/// What is set once and seldom read. It comes after the notes, which are what a page is opened for.
+priv fn draw_facts(e: book.Entry, mut v: web.View<Msg>) {
+    let choices = book.statuses(e.kind)
+    v.div(key: "facts", class: "facts") { v =>
+        v.div(class: "fields") { v =>
+            if e.kind != "session" {
+                v.label { v =>
+                    v.text("Also called ")
+                    v.field("f-aka", "", e.aka, autocomplete: "off", placeholder: "Other names, with commas") { move t => .Edit(.Aka, t) }
+                }
+            }
+            if !choices.is_empty() {
+                v.label(class: "small") { v =>
+                    v.text(if e.kind == "faction" { "Toward the party " } else { "Status " })
+                    v.select(key: "f-status") { v =>
+                        v.on_change { move t => .Edit(.Status, t) }
+                        if !choices.contains(e.status) { v.option(e.status, "Not set", true) }
+                        for c in choices { v.option(c, upper_first(c), c == e.status) }
+                    }
+                }
+            }
+            // A note that goes everywhere has no session: each campaign counts its own.
+            if e.campaign.is_empty() || NO_SESSION.contains(e.kind) { return }
+            v.label(class: "small") { v =>
+                v.text(if e.kind == "session" || e.kind == "note" || e.kind == "event" || e.kind == "encounter" { "Session " } else { "From session " })
+                let n = if e.session == 0 { "" } else { "${e.session}" }
+                v.field("f-session", "", n, kind: .Number, inputmode: "numeric", attrs: [("min", "0"), ("max", "9999")]) { move t => .Edit(.Session, t) }
+            }
+        }
+        if e.kind == "session" || e.kind == "event" || e.kind == "encounter" {
+            v.label(key: "date") { v =>
+                v.text("Date in the world ")
+                v.field("f-date", "", e.date, autocomplete: "off", placeholder: if e.kind == "event" { "12 Harvest, 1042, or 300 years ago" } else { "12 Harvest, 1042" }, attrs: [("maxlength", "200")]) { move t => .Edit(.Date, t) }
+            }
+        }
     }
 }
 

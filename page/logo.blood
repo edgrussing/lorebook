@@ -24,6 +24,6 @@ pub fn draw_splash(s: State, mut v: web.View<Msg>) {
         v.on_click(.SkipSplash)
         draw_mark("crest", mut v)
         v.p(class: "splash-name") { v => v.text("Lorebook") }
-        v.p(class: "splash-line") { v => v.text("Every name, every oath, every loose end") }
+        v.p(class: "splash-line") { v => v.text("“Who was that innkeeper again?”") }
     }
 }

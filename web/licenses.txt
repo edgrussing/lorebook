@@ -56,4 +56,4 @@ at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative C
 License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 ------------------------------------------------------------------------
-The fonts Spectral and Cormorant Garamond are under the SIL Open Font License. It is in fonts/LICENSE.txt.
+The fonts Alegreya, Alegreya Sans and Cormorant Garamond are under the SIL Open Font License. It is in fonts/LICENSE.txt.

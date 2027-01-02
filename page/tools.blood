@@ -58,7 +58,18 @@ pub fn draw_links(s: State, mut v: web.View<Msg>) {
     }
 }
 
+/// What keeping something is called everywhere it is offered.
+priv const KEEP: str = "Keep it in the notebook"
+
 // ── The forge ────────────────────────────────────────────────────────────────
+
+/// Rolling again and keeping, in reach of a thumb however long the result is.
+pub fn draw_deal(roll: str, can_keep: bool, keep: str, kept: Msg, mut v: web.View<Msg>) {
+    v.div(key: "deal", class: "deal") { v =>
+        v.button("roll", roll, .Roll, class: if can_keep { "btn" } else { "btn gold" })
+        if can_keep { v.button("keep", keep, kept.clone(), class: "btn gold") }
+    }
+}
 
 /// The name that [[book.MAKES]] has for it, or "" for what has a generator of its own.
 pub fn make_of(m: Making) -> str {
@@ -80,7 +91,9 @@ pub fn draw_forge(s: State, mut v: web.View<Msg>) {
             _ => draw_make(s, make_of(s.making), mut v),
         }
         draw_note("forge-note", s.forge_note, mut v)
-        draw_tables(s, mut v)
+        for e in s.campaign.entries {
+            if e.kind == "table" && !e.trashed { draw_tables(s, mut v); break }
+        }
     }
 }
 
@@ -103,7 +116,6 @@ priv fn draw_person(s: State, mut v: web.View<Msg>) {
                 }
             }
         }
-        v.button("roll", if s.person is .Some(_) { "Roll again" } else { "Roll a person" }, .Roll, class: "btn gold wide")
         if s.person is .Some(p) {
             v.ol(class: "parts") { v =>
                 for x in p.parts { draw_part(s, x, mut v) }
@@ -113,8 +125,9 @@ priv fn draw_person(s: State, mut v: web.View<Msg>) {
                 if s.can_ask() { draw_claude(s, "write-person", "Write them with ${s.ai_short()}", .WritePerson, "btn", mut v) }
                 draw_ai_way(s, mut v)
             }
-            v.button("keep", "Keep ${p.name} in the notebook", .KeepPerson, class: "btn gold wide")
         }
+        let there = s.person is .Some(_)
+        draw_deal(if there { "Roll again" } else { "Roll a person" }, there, KEEP, .KeepPerson, mut v)
     }
 }
 
@@ -149,13 +162,13 @@ priv fn draw_make(s: State, what: str, mut v: web.View<Msg>) {
         }
         let made: Option<book.Made> = if s.made is .Some(m) && m.what == what { s.made.clone() } else { .None }
         let first = match what { "item" => "Roll an item", "treasure" => "Roll a treasure", "tavern" => "Roll a tavern", "rumor" => "Roll a rumor", _ => "Roll a plot" }
-        v.button("roll", if made is .Some(_) { "Roll again" } else { first }, .Roll, class: "btn gold wide")
         if made is .Some(m) {
             v.ol(class: "parts") { v =>
                 for x in m.parts { draw_part(s, x, mut v) }
             }
-            v.button("keep", "Keep it in the notebook", .KeepMade, class: "btn gold wide")
         }
+        let there = made is .Some(_)
+        draw_deal(if there { "Roll again" } else { first }, there, KEEP, .KeepMade, mut v)
     }
 }
 
@@ -177,7 +190,6 @@ priv fn draw_map_maker(s: State, mut v: web.View<Msg>) {
                 }
             }
         }
-        v.button("roll", if s.rolled is .Some(_) { "Draw another" } else { "Draw a map" }, .Roll, class: "btn gold wide")
         if s.rolled is .Some(d) {
             v.h3 { v => v.text(d.map.name) }
             draw_map(s, d, mut v)
@@ -190,8 +202,9 @@ priv fn draw_map_maker(s: State, mut v: web.View<Msg>) {
                     }
                 }
             }
-            v.button("keep", if s.map_for.is_empty() { "Keep it in the notebook" } else { "Put it on that page" }, .KeepMap, class: "btn gold wide")
         }
+        let there = s.rolled is .Some(_)
+        draw_deal(if there { "Draw another" } else { "Draw a map" }, there, if s.map_for.is_empty() { KEEP } else { "Put it on that page" }, .KeepMap, mut v)
     }
 }
 
@@ -260,7 +273,6 @@ priv fn draw_encounter(s: State, mut v: web.View<Msg>) {
                 }
             }
         }
-        v.button("roll", if s.encounter is .Some(_) { "Roll again" } else { "Roll a scene" }, .Roll, class: "btn gold wide")
         if s.encounter is .Some(enc) {
             v.ol(class: "parts") { v =>
                 for p in enc.parts { draw_part(s, p, mut v) }
@@ -285,8 +297,9 @@ priv fn draw_encounter(s: State, mut v: web.View<Msg>) {
                     v.field("story", "", text, kind: .Area, class: "story") { move t => .Story(t) }
                 }
             }
-            v.button("forge-keep", "Keep it in the notebook", .KeepStory, class: "btn gold wide")
         }
+        let there = s.encounter is .Some(_)
+        draw_deal(if there { "Roll again" } else { "Roll a scene" }, there, KEEP, .KeepStory, mut v)
     }
 }
 
@@ -295,7 +308,7 @@ priv fn draw_part(s: State, p: book.Part, mut v: web.View<Msg>) {
     let title = book.slot_title(p.slot)
     // The lines of a life hang together, so they change together.
     let again = s.making == Making.Person && s.person is .Some(_) && p.slot != "haunt" && (p.slot == "story" || !book.LIFE.contains(p.slot))
-    v.li(key: p.slot, class: if held { "held" } else { "" }) { v =>
+    v.li(key: p.slot, class: if p.slot == "name" { "called" } else { "" }) { v =>
         v.div(class: "part-top") { v =>
             v.el("b") { v => v.text(title) }
             if again {

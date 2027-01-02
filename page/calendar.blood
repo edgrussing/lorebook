@@ -86,7 +86,7 @@ priv fn draw_picked(s: State, found: Vec<(u64, u64)>, mut v: web.View<Msg>) {
             v.button("add-on-day", "Add an event", .AskOnDay, class: "btn")
         }
         let omens = c.omens(s.day)
-        if !omens.is_empty() { v.p(class: "when") { v => v.text(std.text.join(omens, " · ")) } }
+        if !omens.is_empty() { v.p(class: "when") { v => v.text(std.text.join(omens, ", ")) } }
         let any = false
         for f in found {
             if f.0 != s.day.day { continue }
