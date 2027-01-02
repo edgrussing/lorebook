@@ -1,0 +1,213 @@
+/// What the characters brought with them and the story hasn't used: a lost brother, a debt, a town they can't go back to.
+/// It looks for lines that leave something open, and for whether anything in them has come up in a session since.
+namespace book
+
+/// A loose end in a character's past.
+@derive(Eq, Show)
+pub struct Hook {
+    /// The character, and the page the line is on. That is the character's own page or a note of theirs.
+    pub who: str,
+    pub on: str,
+    pub line: str,
+    /// The last session it came up in, or 0 for never.
+    pub last: u64,
+    /// A way to bring it in. "" if the notes have nothing to hang it on.
+    pub idea: str,
+}
+
+/// How long ago a character was last in the notes.
+@derive(Eq, Show)
+pub struct Quiet { pub who: str, pub last: u64 }
+
+priv const LOOSE: str = " lost missing disappeared vanished left fled ran escaped exiled banished swore sworn oath vow vowed promised promise revenge avenge owes owed owe debt stole stolen betrayed abandoned searching search looking seeks seeking hunted hunting wanted killed murdered burned destroyed curse cursed secret hides hiding hid never still someday unknown mysterious prophecy orphan orphaned inherited letter brother sister father mother son daughter wife husband mentor master teacher rival enemy nemesis former once used "
+priv const KIN: str = " brother sister father mother son daughter wife husband uncle aunt cousin mentor master teacher rival nemesis friend twin "
+
+/// A hook that came up this recently isn't forgotten.
+priv const LATELY: u64 = 3
+priv const MOST_EACH: u64 = 5
+/// What was dealt with. Each line is a character's line.
+priv const DONE: str = "hooks"
+
+priv const FOR_SOMEBODY: Vec<str> = [
+    "{it} turns up at {place}, under another name.",
+    "{other} has known {it} for years, and didn't think it mattered.",
+    "A letter from {it} arrives, and it was sent from {place} last week.",
+    "{faction} has {it}, and knows what {it} is worth to {who}.",
+    "{it} needs help with “{quest}”, and asks for {who} by name.",
+    "Somebody at {place} pays with something that used to be {it}'s.",
+    "{it} is on the other side of “{quest}”.",
+    "{other} says that {it} came through two days ago, and was being followed.",
+]
+priv const FOR_A_PLACE: Vec<str> = [
+    "Somebody from {it} is at {place}, and recognizes {who}.",
+    "The road for “{quest}” goes through {it}.",
+    "{other} has just come from {it}, and won't say what has changed there.",
+    "{faction} is buying up {it}, one door at a time.",
+    "Bad news from {it} reaches {place}, and it's about somebody {who} knew.",
+]
+priv const FOR_A_THING: Vec<str> = [
+    "{it} comes up at {place}, in a conversation that isn't meant for {who}.",
+    "{faction} is asking about {it} too.",
+    "{other} owes {who} an answer about {it}.",
+    "“{quest}” can't be finished without {it}.",
+]
+priv const FOR_ANY: Vec<str> = [
+    "Somebody at {place} tells this story as if it had happened to them.",
+    "{other} was there, and remembers it differently.",
+    "{faction} has found out about it, and offers to keep quiet.",
+    "Whoever is behind “{quest}” knows about this, and uses it.",
+    "A stranger at {place} asks {who} whether it was worth it.",
+    "{other} is in the same trouble now, and asks {who} what to do.",
+]
+
+/// What a line is about, for finding it again.
+priv struct Topic { names: Vec<u64>, words: Vec<str>, kin: Vec<str>, first: str }
+
+priv fn topic_of(line: str, names: Vec<(Vec<str>, u64, bool)>, self_at: u64, own: str) -> Topic {
+    let out = Topic { names: [], words: [], kin: [], first: "" }
+    let l = read_line(line, names)
+    for x in l.spans { if x.of != self_at && !out.names.contains(x.of) { out.names.push(x.of) } }
+    let known: Vec<str> = mentions.words_of(own)
+    for x in l.spans { for k in x.at..x.end { known.push(l.words[k].clone()) } }
+    for w in words_in(line) {
+        if w.big && !w.first && w.low.len() > 2 && !among(PLAIN, w.low) && !known.contains(w.low) && !out.words.contains(w.low) {
+            if out.first.is_empty() { out.first = w.raw.clone() }
+            out.words.push(w.low.clone())
+        }
+        if among(KIN, w.low) && !out.kin.contains(w.low) { out.kin.push(w.low.clone()) }
+    }
+    out
+}
+
+priv fn is_loose(line: str) -> bool {
+    for w in mentions.words_of(line) { if among(LOOSE, w) { return true } }
+    false
+}
+
+/// The character's own words about themselves, each with the page it's on.
+priv fn past_of(c: Campaign, i: u64) -> Vec<(str, str)> {
+    let e = c.entries[i]
+    let text = "${e.summary}\n${e.body}"
+    if e.sheet is .Some(s) { for a in s.about { text.push("\n${a.text}") } }
+    let out: Vec<(str, str)> = []
+    for x in recall.sentences(text) { out.push((e.id.clone(), x.clone())) }
+    for n in c.entries {
+        if n.trashed || n.owner != e.id || n.session > 0 { continue }
+        for x in recall.sentences("${n.summary}\n${n.body}") { out.push((n.id.clone(), x.clone())) }
+    }
+    out
+}
+
+/// Everybody who plays, with what they have that is still open. What never came up is first.
+pub fn Campaign.hooks(c: Campaign, seed: u64) -> Vec<Hook> {
+    let names = names_for(c, [])
+    let latest = c.latest_session()
+    // What happened in each session, line by line.
+    let told: Vec<(u64, Line)> = []
+    for e in c.entries {
+        if e.trashed || e.session == 0 { continue }
+        for x in recall.sentences("${e.name}. ${e.summary}\n${e.body}") { told.push((e.session, read_line(x, names))) }
+    }
+    let out: Vec<Hook> = []
+    for i in 0..c.entries.len() {
+        let e = c.entries[i]
+        if e.kind != "character" || e.trashed || e.status == "dead" || e.status == "retired" { continue }
+        let mine: Vec<Hook> = []
+        for (on, line) in past_of(c, i) {
+            if line.len() < 12 || e.detail(DONE).lines().contains(line) { continue }
+            let t = topic_of(line, names, i, e.name)
+            if !is_loose(line) && t.names.is_empty() && t.words.is_empty() { continue }
+            let last: u64 = 0
+            for x in told { if x.0 > last && comes_up(x.1, t, i, line) { last = x.0 } }
+            if last > 0 && latest < last + LATELY { continue }
+            let again = false
+            for m in mine { if m.line == line { again = true } }
+            if again { continue }
+            mine.push(Hook { who: e.id.clone(), on: on.clone(), line: line.clone(), last, idea: c.way_in(e, t, part_seed(seed, out.len() + mine.len())) })
+        }
+        mine.sort_by { (a: Hook, b: Hook) -> Ordering => a.last.cmp(b.last) }
+        mine.truncate(MOST_EACH)
+        for m in mine { out.push(m.clone()) }
+    }
+    out
+}
+
+/// A name in it is enough. "Brother" only counts when the character is in the line as well, and otherwise it takes two
+/// words that say something.
+priv fn comes_up(l: Line, t: Topic, i: u64, line: str) -> bool {
+    for x in l.spans { if t.names.contains(x.of) { return true } }
+    for w in t.words { if l.words.contains(w) { return true } }
+    let there = false
+    for x in l.spans { if x.of == i { there = true } }
+    if !there { return false }
+    for w in t.kin { if l.words.contains(w) { return true } }
+    if !t.names.is_empty() || !t.words.is_empty() { return false }
+    let same: u64 = 0
+    for w in mentions.words_of(line) { if w.len() > 3 && !among(EMPTY, w) && !among(TALK, w) && l.words.contains(w) { same += 1 } }
+    same >= 2
+}
+
+/// A way to bring it in, out of what is going on now.
+priv fn Campaign.way_in(c: Campaign, e: Entry, t: Topic, seed: u64) -> str {
+    let rng = std.rand.seeded(seed)
+    let all: Vec<str> = FOR_ANY.clone()
+    let it = ""
+    if !t.names.is_empty() {
+        let x = c.entries[t.names[0]]
+        it = x.name.clone()
+        all = match x.kind { "npc" | "character" => FOR_SOMEBODY.clone(), "place" => FOR_A_PLACE.clone(), _ => FOR_A_THING.clone() }
+        if x.status == "dead" { it = ""; all = FOR_ANY.clone() }
+    } else if !t.kin.is_empty() { it = "${first_name(e)}'s ${t.kin[0]}"; all = FOR_SOMEBODY.clone() } else if !t.first.is_empty() { it = t.first.clone(); all = FOR_A_THING.clone() }
+    let r = relevance(c, c.links(), .None)
+    let place = some_name(c, mut rng, r, "place", it)
+    let faction = some_name(c, mut rng, r, "faction", it)
+    let quest = some_name(c, mut rng, r, "quest", it)
+    let other = bystander(c, mut rng, r, [e.name.clone(), it.clone()])
+    for _ in 0..30 {
+        let x = all[rng.below(all.len())]
+        let text = fill_in(x, [("{it}", it.clone()), ("{who}", first_name(e)), ("{other}", other.clone()), ("{place}", place.clone()), ("{faction}", faction.clone()), ("{quest}", quest.clone())])
+        if text is .Some(y) { return y }
+    }
+    ""
+}
+
+/// One of a kind that matters now, and isn't `skip`.
+priv fn some_name(c: Campaign, mut rng: std.rand.Rng, r: Relevance, kind: str, skip: str) -> str {
+    let pool: Vec<u64> = []
+    for k in pool_of(c, [kind.clone()], []) { if c.entries[k].name != skip { pool.push(k) } }
+    match pick_weighted(mut rng, pool, r.score) { .Some(k) => c.entries[k].name.clone(), .None => "" }
+}
+
+priv fn first_name(e: Entry) -> str { called_twice(e.name).1 }
+
+/// Who hasn't been in the notes for a while, longest first. Nobody is, before there have been a few sessions.
+pub fn Campaign.quiet(c: Campaign) -> Vec<Quiet> {
+    let latest = c.latest_session()
+    let out: Vec<Quiet> = []
+    let names = names_for(c, [])
+    let last: Vec<u64> = Vec.filled(c.entries.len(), 0)
+    for e in c.entries {
+        if e.trashed || e.session == 0 { continue }
+        for x in recall.sentences("${e.name}. ${e.summary}\n${e.body}") { for s in read_line(x, names).spans { if s.of < last.len() { last[s.of] = std.num.max(last[s.of], e.session) } } }
+        if c.index_of(e.owner) is .Some(k) { last[k] = std.num.max(last[k], e.session) }
+    }
+    for i in 0..c.entries.len() {
+        let e = c.entries[i]
+        if e.kind == "character" && !e.trashed && e.status != "dead" && e.status != "retired" && latest >= last[i] + LATELY { out.push(Quiet { who: e.id.clone(), last: last[i] }) }
+    }
+    out.sort_by { (a: Quiet, b: Quiet) -> Ordering => a.last.cmp(b.last) }
+    out
+}
+
+/// It's been played, or isn't meant to be. It isn't brought up again while the line stays as it is.
+pub fn Entry.let_rest(mut e: Entry, line: str) {
+    let had = e.detail(DONE)
+    if had.lines().contains(line) { return }
+    e.set_detail(DONE, if had.is_empty() { line.clone() } else { "$had\n$line" })
+}
+
+/// A loose thread to keep it in mind by.
+pub fn Campaign.thread_for(c: Campaign, h: Hook, idea: str) -> Entry {
+    let name = c.called(h.who)
+    Entry { kind: "thread", name: clip("${called_twice(name).1}: ${h.line}", 120), body: "$idea\n\nFrom ${name}'s past: “${h.line}”".trim(), status: "open" }
+}

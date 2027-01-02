@@ -85,7 +85,7 @@ pub fn is_picture(name: str) -> bool {
 /// Everything written in an entry, for searching and for finding names. A stat block isn't notes: its words would match anything. The found clues are in [[Campaign.facts]].
 pub fn Entry.words(e: Entry) -> str {
     let out = "${e.summary}\n${e.body}"
-    for d in e.details { if d.key != "stats" && d.key != FOUND && d.key != SETTLED { out.push("\n${d.text}") } }
+    for d in e.details { if d.key != "stats" && d.key != FOUND && d.key != SETTLED && d.key != DONE { out.push("\n${d.text}") } }
     for t in e.ties { if !t.note.is_empty() { out.push("\n${t.note}") } }
     out
 }

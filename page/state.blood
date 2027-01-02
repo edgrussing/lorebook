@@ -13,7 +13,7 @@ pub enum Side { Forge, Ask }
 
 /// What is open beside the list of notes. On a phone the list is a place of its own.
 @derive(Copy, Eq, Show)
-pub enum Panel { Overview, Between, List, Write, Prep, Wrap, Moves, Clashes, Web, Show, Tools(Side) }
+pub enum Panel { Overview, Between, List, Write, Prep, Wrap, Moves, Clashes, Hooks, Web, Show, Tools(Side) }
 
 /// What Claude was asked for.
 pub enum Errand {
@@ -52,7 +52,7 @@ pub enum Again { No, Load }
 @derive(std.Json, Eq)
 pub struct Kept { pub entry: book.Entry, pub set_aside: bool = false }
 
-pub enum Why { Load, Create, KeepStory, KeepMade, KeepAnswer(u64), SaveTitle, SaveCalendar, Picture(str), SheetIn, Rules, KeepFight, Sample, TakeIn, BringIn, WrapIn, MovesIn, LandIn, BeginIn, Restore, Ask, Poll, OwnAi, TryAi }
+pub enum Why { Load, Create, KeepStory, KeepMade, KeepAnswer(u64), KeepHook(str, str), SaveTitle, SaveCalendar, Picture(str), SheetIn, Rules, KeepFight, Sample, TakeIn, BringIn, WrapIn, MovesIn, LandIn, BeginIn, Restore, Ask, Poll, OwnAi, TryAi }
 
 /// How many creatures are listed at first.
 pub const FEW: u64 = 12
@@ -199,6 +199,11 @@ pub struct State {
     pub moves_note: Note
     /// What the notes say two ways, as of when it was asked for.
     pub clashes: Vec<book.Clash>
+    /// What the characters have that is still open, and who has been quiet, as of when it was asked for.
+    pub hooks: Vec<book.Hook>
+    pub quiet: Vec<book.Quiet>
+    pub hook_seed: u64
+    pub hooks_note: Note
     pub moving: Option<Moving>
     /// The random table that was rolled on last, and what it gave.
     pub table: str
@@ -284,7 +289,7 @@ pub fn blank(move _p: ()) -> State {
         current: "", panel: .Overview, side: .Ask, search: "", folded: [], timeline: false, calendar: false, day: almanac.Day {}, portion: "",
         saves: drafts.Queue.new(), saved: Note {}, sent: .None, resent: false, unsure: [], copied: false, rescued: [], restoring: false, again: .No, tries: 0, title_sent: .None, title_queue: [], title_unsure: [], turn: 0, waiting: [], doubts: [], picture_for: "",
         new_kind: "npc", new_name: "", new_owner: "", new_place: "", new_session: 0, new_date: "", new_note: "", about: book.Title {}, about_note: "", files_note: "", dates: CalendarText {}, dates_note: "", tie: NewTie {}, prep_note: Note {}, recap: book.Recap { text: "", left: [] }, recap_of: "",
-        jot: "", jot_note: Note {}, bring: "", drafts: [], left_out: [], bring_note: "", wraps: [], hints: [], wrap_read: false, wrap_note: Note {}, wrapping: .None, moves: [], moves_note: Note {}, clashes: [], moving: .None, table: "", drawn: .None,
+        jot: "", jot_note: Note {}, bring: "", drafts: [], left_out: [], bring_note: "", wraps: [], hints: [], wrap_read: false, wrap_note: Note {}, wrapping: .None, moves: [], moves_note: Note {}, clashes: [], hooks: [], quiet: [], hook_seed: 0, hooks_note: Note {}, moving: .None, table: "", drawn: .None,
         sheet_found: .None, sheet_for: "", sheet_note: "", sheet_open: false, amount: "", sheet_before: .None,
         rules: .None, rules_asked: false, rules_note: "", hunt: book.Hunt {}, beasts_shown: FEW, beast_open: "", levels: .None, hard: .Moderate, foes: [], hoard: true, owner: 1, loot: .None,
         place: "", mood: "any", encounter: .None, held: [], extra: "", story: .None, making: .Encounter, walk: "any", person: .None, sort: "any", made: .None, names: Names {}, fight_due: false, map_kind: "dungeon", rolled: .None, map_for: "", shown: .None, land: .None, land_number: "", landing: .None, begin: Beginning {}, forge_note: Note {}, seed: 1,
@@ -405,6 +410,11 @@ pub enum Msg {
     // Between sessions
     AskMoves
     AskClashes
+    AskHooks
+    OtherWays
+    KeepHook(u64)
+    /// Whose, and which line.
+    RestHook(str, str)
     SettleClash(u64)
     RollMoves
     OtherMove(u64)

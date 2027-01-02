@@ -1,0 +1,34 @@
+namespace page
+
+test "a hook is kept as a thread, or put to rest, and stays gone" {
+    let shelf = book.Shelf {
+        campaigns: [book.Title { id: "c1", name: "Test" }], next_id: 9,
+        entries: [
+            book.Entry { id: "e1", kind: "character", name: "Hobb Marrow", plays: ["c1"], status: "active", body: "He left his brother behind in Port Calder. He still owes money to Silas.", rev: 1 },
+            book.Entry { id: "e2", kind: "session", name: "Session 4", campaign: "c1", session: 4, body: "It rained.", rev: 1 },
+        ],
+    }
+    let t = opened(shelf)?
+    t.send(.Go(.Between))
+    assert t.render_html().contains("What they left behind")
+    t.send(.AskHooks)
+    let html = t.render_html()
+    assert t.state().hooks.len() == 2 && html.contains("He left his brother behind") && html.contains("Never came up") && html.contains("been named in a session yet")
+    t.send(.OtherWays)
+    assert t.state().hooks.len() == 2
+    t.send(.KeepHook(0))
+    t.send(.KeepHook(0))
+    let r = only(t)
+    assert r.1.url == "/api/entries"
+    let e = std.json.decode<book.Entry>(body_of(r.1))?
+    assert e.kind == "thread" && e.campaign == "c1" && e.name.starts_with("Hobb: He left his brother")
+    t.reply_json(r.0, 400, book.Problem { message: "Full up." })
+    assert t.render_html().contains("Full up.") && t.state().hooks.len() == 2
+    t.send(.KeepHook(0))
+    t.reply_json(only(t).0, 200, book.Entry { id: "e9", rev: 1, ..e.clone() })
+    assert t.state().hooks.len() == 1 && t.state().shelf.index_of("e9") is .Some(_)
+    t.send(.RestHook("e1", "He still owes money to Silas."))
+    assert t.render_html().contains("Nothing open was found")
+    t.send(.AskHooks)
+    assert t.state().hooks.is_empty() && t.state().shelf.entries[0].detail("hooks").lines().len() == 2
+}

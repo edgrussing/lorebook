@@ -1,0 +1,59 @@
+namespace book
+
+fn past(lines: Vec<(u64, str)>) -> Campaign {
+    let c = Campaign { entries: [
+        Entry { id: "e1", kind: "character", name: "Hobb Marrow", status: "active", summary: "A smuggler who says he is retired.", body: "He left his brother behind in Port Calder. He likes soup. He still owes money to Silas.\nThe Wick burned his boat." },
+        Entry { id: "e2", kind: "faction", name: "The Wick", status: "hostile" },
+        Entry { id: "e3", kind: "place", name: "Gull Harbor" },
+        Entry { id: "e4", kind: "npc", name: "Oda Fenn", status: "alive" },
+        Entry { id: "e5", kind: "quest", name: "The Empty Bed", status: "open" },
+        Entry { id: "e6", kind: "note", name: "Diary", owner: "e1", body: "I swore I'd find the lighthouse keeper's killer." },
+    ] }
+    for l in lines { c.entries.push(Entry { id: "s${c.entries.len()}", kind: "session", name: "Session ${l.0}", session: l.0, body: l.1.clone() }) }
+    c
+}
+
+fn open_lines(c: Campaign) -> Vec<str> {
+    let out: Vec<str> = []
+    for h in c.hooks(1) { out.push(h.line.clone()) }
+    out
+}
+
+test "what a character left open is found, and a taste for soup isn't" {
+    let c = past([])
+    let all = c.hooks(1)
+    assert open_lines(c) == ["He left his brother behind in Port Calder.", "He still owes money to Silas.", "The Wick burned his boat.", "I swore I'd find the lighthouse keeper's killer."]
+    assert all[3].on == "e6" && all[0].on == "e1" && all[0].who == "e1"
+    for h in all { assert h.last == 0 && !h.idea.is_empty() && !h.idea.contains("{") }
+    assert c.hooks(1) == all
+}
+
+test "what came up lately is left out, and what came up long ago is last" {
+    let c = past([(1, "They met Silas at the gate."), (5, "Hobb Marrow heard from his brother."), (6, "The Wick sent a boat. Nobody has a brother.")])
+    assert open_lines(c) == ["I swore I'd find the lighthouse keeper's killer.", "He still owes money to Silas."]
+    assert c.hooks(1)[1].last == 1
+}
+
+test "a hook can be put to rest, or kept as a thread" {
+    let c = past([])
+    let h = c.hooks(1)[1].clone()
+    let t = c.thread_for(h, h.idea)
+    assert t.kind == "thread" && t.name.starts_with("Hobb: He still owes") && t.body.contains(h.line) && t.body.starts_with(h.idea)
+    let before = c.entries[0].words()
+    c.entries[0].let_rest(h.line)
+    c.entries[0].let_rest(h.line)
+    assert !open_lines(c).contains(h.line) && open_lines(c).len() == 3
+    assert c.entries[0].words() == before && c.entries[0].detail("hooks") == h.line
+    c.next_id = 100
+    c.check()?
+    c.entries[0].status = "dead"
+    assert c.hooks(1).is_empty() && c.quiet().is_empty()
+}
+
+test "who has been out of the story for a while" {
+    assert past([(1, "Hobb Marrow opened the door.")]).quiet().is_empty()
+    let c = past([(1, "Hobb Marrow opened the door."), (4, "It rained.")])
+    assert c.quiet() == [Quiet { who: "e1", last: 1 }]
+    c.entries.push(Entry { id: "e99", kind: "note", name: "N", owner: "e1", session: 4, body: "I slept." })
+    assert c.quiet().is_empty()
+}
