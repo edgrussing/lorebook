@@ -1,12 +1,11 @@
 The woodcuts (art-*.webp)
 
-They are cut out of page scans in the Biodiversity Heritage Library, which marks both books as public domain.
+They are cut out of page scans in the Biodiversity Heritage Library, which marks these books as public domain.
 Use them freely. LICENSE.txt in this folder is about the logo and doesn't apply to them.
 
 Ulisse Aldrovandi, Serpentum et draconum historiae libri duo, Bologna 1640.
 Smithsonian Libraries and Archives, https://www.biodiversitylibrary.org/item/130554
   art-wyvern      scan 438
-  art-serpent     scan 437
   art-cockatrice  scan 80
   art-coil        scan 316
   art-knot        scan 329
@@ -14,3 +13,22 @@ Smithsonian Libraries and Archives, https://www.biodiversitylibrary.org/item/130
 Ulisse Aldrovandi, Monstrorum historia, Bologna 1642.
 Smithsonian Libraries and Archives, https://www.biodiversitylibrary.org/item/250678
   art-trees       scan 679
+
+Olaus Magnus, Historiae de gentibus septentrionalibus, Antwerp, about 1557.
+Smithsonian Libraries and Archives, https://www.biodiversitylibrary.org/item/131048
+  art-person      scan 185
+  art-name        scan 96
+  art-fight       scan 218
+  art-tavern      scan 391
+  art-rumor       scan 401
+  art-scene       scan 416
+  art-map         scan 120
+  art-treasure    scan 580
+  art-item        scan 255
+  art-plot        scan 170
+  art-land        scan 130
+  art-tiles       details of these, and of the compass
+
+Georgius Agricola, De re metallica, Basel 1556.
+University of California Libraries, https://www.biodiversitylibrary.org/item/73703
+  art-compass     scan 125, a detail
