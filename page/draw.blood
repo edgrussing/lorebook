@@ -427,45 +427,45 @@ priv fn draw_editor(s: State, e: book.Entry, mut v: web.View<Msg>) {
         }
         if after { draw_details(e, mut v) }
         if e.kind == "secret" { draw_clues(s, e, mut v) }
-        draw_facts(s, e, mut v)
+        draw_facts(e, mut v)
     }
 }
 
 /// What is set once and seldom read. It comes after the notes, which are what a page is opened for.
-priv fn draw_facts(_s: State, e: book.Entry, mut v: web.View<Msg>) {
+priv fn draw_facts(e: book.Entry, mut v: web.View<Msg>) {
     let choices = book.statuses(e.kind)
     v.div(key: "facts", class: "facts") { v =>
-            v.div(class: "fields") { v =>
-                if e.kind != "session" {
-                    v.label { v =>
-                        v.text("Also called ")
-                        v.field("f-aka", "", e.aka, autocomplete: "off", placeholder: "Other names, with commas") { move t => .Edit(.Aka, t) }
-                    }
+        v.div(class: "fields") { v =>
+            if e.kind != "session" {
+                v.label { v =>
+                    v.text("Also called ")
+                    v.field("f-aka", "", e.aka, autocomplete: "off", placeholder: "Other names, with commas") { move t => .Edit(.Aka, t) }
                 }
-                if !choices.is_empty() {
-                    v.label(class: "small") { v =>
-                        v.text(if e.kind == "faction" { "Toward the party " } else { "Status " })
-                        v.select(key: "f-status") { v =>
-                            v.on_change { move t => .Edit(.Status, t) }
-                            if !choices.contains(e.status) { v.option(e.status, "Not set", true) }
-                            for c in choices { v.option(c, upper_first(c), c == e.status) }
-                        }
-                    }
-                }
-                // A note that goes everywhere has no session: each campaign counts its own.
-                if e.campaign.is_empty() || NO_SESSION.contains(e.kind) { return }
+            }
+            if !choices.is_empty() {
                 v.label(class: "small") { v =>
-                    v.text(if e.kind == "session" || e.kind == "note" || e.kind == "event" || e.kind == "encounter" { "Session " } else { "From session " })
-                    let n = if e.session == 0 { "" } else { "${e.session}" }
-                    v.field("f-session", "", n, kind: .Number, inputmode: "numeric", attrs: [("min", "0"), ("max", "9999")]) { move t => .Edit(.Session, t) }
+                    v.text(if e.kind == "faction" { "Toward the party " } else { "Status " })
+                    v.select(key: "f-status") { v =>
+                        v.on_change { move t => .Edit(.Status, t) }
+                        if !choices.contains(e.status) { v.option(e.status, "Not set", true) }
+                        for c in choices { v.option(c, upper_first(c), c == e.status) }
+                    }
                 }
             }
-            if e.kind == "session" || e.kind == "event" || e.kind == "encounter" {
-                v.label(key: "date") { v =>
-                    v.text("Date in the world ")
-                    v.field("f-date", "", e.date, autocomplete: "off", placeholder: if e.kind == "event" { "12 Harvest, 1042, or 300 years ago" } else { "12 Harvest, 1042" }, attrs: [("maxlength", "200")]) { move t => .Edit(.Date, t) }
-                }
+            // A note that goes everywhere has no session: each campaign counts its own.
+            if e.campaign.is_empty() || NO_SESSION.contains(e.kind) { return }
+            v.label(class: "small") { v =>
+                v.text(if e.kind == "session" || e.kind == "note" || e.kind == "event" || e.kind == "encounter" { "Session " } else { "From session " })
+                let n = if e.session == 0 { "" } else { "${e.session}" }
+                v.field("f-session", "", n, kind: .Number, inputmode: "numeric", attrs: [("min", "0"), ("max", "9999")]) { move t => .Edit(.Session, t) }
             }
+        }
+        if e.kind == "session" || e.kind == "event" || e.kind == "encounter" {
+            v.label(key: "date") { v =>
+                v.text("Date in the world ")
+                v.field("f-date", "", e.date, autocomplete: "off", placeholder: if e.kind == "event" { "12 Harvest, 1042, or 300 years ago" } else { "12 Harvest, 1042" }, attrs: [("maxlength", "200")]) { move t => .Edit(.Date, t) }
+            }
+        }
     }
 }
 
