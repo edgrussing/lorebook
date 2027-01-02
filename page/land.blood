@@ -11,7 +11,7 @@ pub struct Land {
 }
 
 /// What was sent off, for when the new pages have their ids.
-pub struct Landing { pub campaign: str, pub seed: u64, pub now: i64, pub bits: Vec<book.Bit> }
+pub struct Landing { pub campaign: str, pub edition: u64, pub seed: u64, pub now: i64, pub bits: Vec<book.Bit> }
 
 priv const TOP: str = "#land-top"
 
@@ -19,11 +19,11 @@ pub fn State.to_top(s: State, mut c: web.Cmds<Msg>) {
     c.scroll_into_view(.Select(TOP), web.ScrollIntoViewOptions { block: .Start })
 }
 
-pub fn State.grow_land(mut s: State, seed: u64, year: i64) {
+pub fn State.grow_land(mut s: State, edition: u64, seed: u64, year: i64) {
     s.making = .World
     s.forge_note = Note {}
     s.land_number = "$seed"
-    s.land = .Some(Land { w: world.grow(seed, year) })
+    s.land = .Some(Land { w: world.grow_as(edition, seed, year) })
 }
 
 /// Any other land, or the one whose number was typed.
@@ -32,12 +32,12 @@ pub fn State.another_land(mut s: State, typed: bool) {
         let n = std.num.parse_u64(s.land_number.trim()) catch { _ => { s.forge_note = wrong("A land's number has only digits, like 3281."); return } }
         if n >= 4_294_967_296 { s.forge_note = wrong("That number is too big. They go up to 4294967295."); return }
         let year = s.shelf.campaign(s.here).year_now()
-        s.grow_land(n, year)
+        s.grow_land(world.EDITION, n, year)
         return
     }
     s.seed = s.seed.wrapping_add(0x9e37_79b9_7f4a_7c15)
     let year = s.shelf.campaign(s.here).year_now()
-    s.grow_land(s.seed % 4_294_967_296, year)
+    s.grow_land(world.EDITION, s.seed % 4_294_967_296, year)
 }
 
 /// Opens the land, a town in it or one of its people.
@@ -59,7 +59,7 @@ pub fn State.look_closer(mut s: State, mut c: web.Cmds<Msg>) {
     let .Some(w) = s.shelf.campaign(s.here).land_of(s.shelf.entries[i]) else { return }
     // A map from before there were worlds has no year yet, and must go on having this one.
     if s.shelf.entries[i].detail("year").is_empty() {
-        s.shelf.entries[i].set_detail("year", "${w.now}")
+        s.shelf.entries[i].keep_year(w)
         s.reread()
         s.saves.touch(s.current.clone())
         s.keep_copy(mut c)
@@ -79,7 +79,7 @@ pub fn State.keep_bits(mut s: State, bits: Vec<book.Bit>, mut c: web.Cmds<Msg>) 
     let all: Vec<book.Entry> = []
     for b in fresh { all.push(book.Entry { campaign: s.here.clone(), ..book.bit_entry(l.w, b) }) }
     if all.is_empty() { return }
-    s.landing = .Some(Landing { campaign: s.here.clone(), seed: l.w.seed, now: l.w.now, bits: fresh })
+    s.landing = .Some(Landing { campaign: s.here.clone(), edition: l.w.edition, seed: l.w.seed, now: l.w.now, bits: fresh })
     s.forge_note = Note {}
     s.send(.LandIn, web.Request.post_json("/api/bring-in", all), mut c)
 }
@@ -89,7 +89,7 @@ pub fn State.landed(mut s: State, added: Vec<book.Entry>, mut c: web.Cmds<Msg>) 
     let .Some(job) = s.landing.take() else { return }
     for e in added { s.shelf.entries.push(e.clone()) }
     let camp = s.shelf.campaign(job.campaign)
-    for t in camp.ties_for(world.grow(job.seed, job.now), job.bits) {
+    for t in camp.ties_for(world.grow_as(job.edition, job.seed, job.now), job.bits) {
         let id = camp.entries[t.0].id.clone()
         let .Some(i) = s.shelf.index_of(id) else { continue }
         s.shelf.entries[i].ties.push(t.1.clone())
@@ -263,9 +263,10 @@ priv fn draw_local(s: State, l: Land, t: u64, n: u64, mut v: web.View<Msg>) {
 
 // ── Its address ──────────────────────────────────────────────────────────────
 
-/// "land-3281-612-1-4": the land's number, its year, a town and somebody there.
+/// "land-3281-612.2-1-4": the land's number, its year and edition, a town and somebody there. The first edition has no ".1".
 pub fn Land.address(l: Land) -> str {
     let out = "land-${l.w.seed}-${l.w.now}"
+    if l.w.edition > 1 { out.push(".${l.w.edition}") }
     if l.town is .Some(t) { out.push("-$t") }
     if l.person is .Some(n) { out.push("-$n") }
     out
@@ -274,11 +275,17 @@ pub fn Land.address(l: Land) -> str {
 /// Opens the land at an address, if it is one.
 pub fn State.land_at(mut s: State, at: str) -> bool {
     let n: Vec<u64> = []
-    for part in std.text.split(at, "-")[1..] { n.push(std.num.parse_u64(part) catch { _ => return false }) }
+    let edition: u64 = 1
+    for part in std.text.split(at, "-")[1..] {
+        let bits = std.text.split(part, ".")
+        if bits.len() > 1 && n.len() == 1 { edition = std.num.parse_u64(bits[1]) catch { _ => return false } } else if bits.len() > 1 { return false }
+        n.push(std.num.parse_u64(bits[0]) catch { _ => return false })
+    }
+    if edition == 0 || edition > world.EDITION { return false }
     if n.len() < 2 || n.len() > 4 || n[0] >= 4_294_967_296 || n[1] > 1_000_000 { return false }
     if n.len() == 4 { if n[3] > 10_000_000 { return false } }
-    let same = if s.land is .Some(l) { l.w.seed == n[0] && l.w.now == n[1].to_i64() } else { false }
-    if !same { s.grow_land(n[0], n[1].to_i64()) }
+    let same = if s.land is .Some(l) { l.w.edition == edition && l.w.seed == n[0] && l.w.now == n[1].to_i64() } else { false }
+    if !same { s.grow_land(edition, n[0], n[1].to_i64()) }
     s.making = .World
     s.look_at(if n.len() > 2 { .Some(n[2]) } else { .None }, if n.len() > 3 { .Some(n[3]) } else { .None })
     s.show(.Tools(.Forge))

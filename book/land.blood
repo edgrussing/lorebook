@@ -9,11 +9,17 @@ pub enum Bit { Land, Town(u64), Power(u64), Event(u64), Omen(u64), Person(u64, u
 /// The detail of a region's page that holds the year its world was grown for.
 priv const YEAR: str = "year"
 
+/// The detail that says which edition of the world it was, for any but the first.
+priv const TOLD: str = "edition"
+
 /// The world behind a region's map, as it was when it was kept.
 pub fn Campaign.land_of(c: Campaign, e: Entry) -> Option<world.World> {
     let .Some(seed) = world.seed_of(e.map) else { return .None }
     let year = std.num.parse_i64(e.detail(YEAR)) catch { _ => c.year_now() }
-    .Some(world.grow(seed, year))
+    // A page with no year had nothing grown from it yet.
+    let old: u64 = if e.detail(YEAR).is_empty() { world.EDITION } else { 1 }
+    let edition = std.num.parse_u64(e.detail(TOLD)) catch { _ => old }
+    .Some(world.grow_as(edition, seed, year))
 }
 
 /// The year on the campaign's own calendar, or 0 if nobody has said.
@@ -78,6 +84,12 @@ priv fn after(w: world.World, because: Option<u64>) -> str {
     if because is .Some(i) { "\n\nIt goes back to “${w.events[i].title}” in ${w.events[i].year}." } else { "" }
 }
 
+/// Writes down which world this region's map goes with, so that it's the same one next time.
+pub fn Entry.keep_year(mut e: Entry, w: world.World) {
+    e.set_detail(YEAR, "${w.now}")
+    if w.edition > 1 { e.set_detail(TOLD, "${w.edition}") }
+}
+
 /// `b` as a page, without its ties. See [[Campaign.ties_for]].
 pub fn bit_entry(w: world.World, b: Bit) -> Entry {
     let (kind, name) = bit_name(w, b)
@@ -85,7 +97,7 @@ pub fn bit_entry(w: world.World, b: Bit) -> Entry {
     match b {
         .Land => {
             e.map = world.recipe(w.seed)
-            e.set_detail(YEAR, "${w.now}")
+            e.keep_year(w)
             e.summary = w.about.clone()
             let towns: Vec<str> = []
             for t in w.towns { towns.push("${t.name}, known for ${t.living.goods}, is run by ${world.mid(w.powers[t.ruler].name)}.") }

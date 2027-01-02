@@ -1,0 +1,236 @@
+/// A grammar for telling things. A [[Yarn]] holds rules, and a rule is a name with lines to choose from. A line is plain
+/// text in which `{name}` stands for a fact the caller gives, or else for another rule, so a few small lists make a great
+/// many sentences:
+///
+/// - `{beast}` is a fact or a line of the rule "beast".
+/// - `{beast#1}` is the same line every time within one telling.
+/// - `{town|s}` is "Wend's", `{beast|a}` is "an owl", `{beast|up}` starts with a capital and `{spot|title}` is "the Old
+///   Mill". They go together: `{beast|a|up}` is "An owl".
+/// - `[+siege] They camped…` sets the tag "siege" for the rest of this telling, so that a later line can answer it.
+/// - `[harbor !cold] The boats…` is only told where the tag "harbor" is set and "cold" isn't.
+///
+/// A line that names a fact nobody gave is never chosen. Lines that were used are passed over until the others have had
+/// their turn. The same rules, facts and random numbers always give the same words.
+namespace yarn
+
+priv struct Piece {
+    /// Plain text, or the name between the braces.
+    text: str,
+    /// "" for plain text, or else what to do with what the name stands for: "-", or any of "s", "a", "up" and "title" with | between them.
+    how: str,
+    /// Which of several that are to stay the same, or "".
+    same: str,
+}
+
+priv struct Line {
+    with: Vec<str>,
+    without: Vec<str>,
+    sets: Vec<str>,
+    pieces: Vec<Piece>,
+}
+
+pub struct Yarn { priv rules: Map<str, Vec<Line>> }
+
+/// What is known: names to fill in, and tags that say which lines fit.
+pub struct Facts {
+    priv names: Map<str, str>,
+    priv shorts: Map<str, str>,
+    priv tags: Map<str, bool>,
+}
+
+/// Which lines have been told, by rule, and how often.
+pub struct Told { priv times: Map<str, Vec<u64>> }
+
+pub fn Yarn.new() -> Yarn { Yarn { rules: Map.new<str, Vec<Line>>() } }
+pub fn Facts.new() -> Facts { Facts { names: Map.new<str, str>(), shorts: Map.new<str, str>(), tags: Map.new<str, bool>() } }
+pub fn Told.new() -> Told { Told { times: Map.new<str, Vec<u64>>() } }
+
+pub fn Facts.name(mut f: Facts, name: str, text: str) { f.names.insert(name.clone(), text.clone()) }
+/// A name that is given in full once in each telling, and is only `short` after that.
+pub fn Facts.person(mut f: Facts, name: str, text: str, short: str) { f.name(name, text); f.shorts.insert(name.clone(), short.clone()) }
+pub fn Facts.tag(mut f: Facts, tag: str) { f.tags.insert(tag.clone(), true) }
+
+/// How deep rules may go into each other.
+priv const DEEP: u64 = 12
+
+priv fn cut(text: str) -> Vec<Piece> {
+    let out: Vec<Piece> = []
+    let parts = std.text.split(text, "{")
+    if !parts[0].is_empty() { out.push(Piece { text: parts[0].clone(), how: "", same: "" }) }
+    for i in 1..parts.len() {
+        let end: Option<u64> = try parts[i].find("}")
+        let .Some(at) = end else { out.push(Piece { text: "{${parts[i]}", how: "", same: "" }); continue }
+        let held = parts[i][0..at].clone()
+        let inner = std.text.split(held, "|")
+        let name = std.text.split(inner[0], "#")
+        out.push(Piece { text: name[0].clone(), how: if inner.len() > 1 { std.text.join(inner.slice(1, inner.len()), "|") } else { "-" }, same: if name.len() > 1 { name[1].clone() } else { "" } })
+        if at + 1 < parts[i].len() { out.push(Piece { text: parts[i][at + 1..parts[i].len()].clone(), how: "", same: "" }) }
+    }
+    out
+}
+
+priv fn line_of(text: str) -> Line {
+    let with: Vec<str> = []
+    let without: Vec<str> = []
+    let sets: Vec<str> = []
+    let rest = text.clone()
+    if text.starts_with("[") {
+        let end: Option<u64> = try text.find("] ")
+        if end is .Some(at) {
+            let marks = text[1..at].clone()
+            for t in std.text.split(marks, " ") { if t.starts_with("+") { sets.push(t[1..t.len()].clone()) } else if t.starts_with("!") { without.push(t[1..t.len()].clone()) } else { with.push(t.clone()) } }
+            rest = text[at + 2..text.len()].clone()
+        }
+    }
+    Line { with, without, sets, pieces: cut(rest) }
+}
+
+/// Adds lines to the rule `name`, which need not exist yet.
+pub fn Yarn.add(mut y: Yarn, name: str, lines: Vec<str>) {
+    let all: Vec<Line> = y.rules.get(name) ?? []
+    for l in lines { all.push(line_of(l)) }
+    y.rules.insert(name.clone(), move all)
+}
+
+priv fn Line.fits(l: Line, y: Yarn, f: Facts, same: Map<str, str>) -> bool {
+    for t in l.with { if !f.tags.contains(t) && !same.contains("+$t") { return false } }
+    for t in l.without { if f.tags.contains(t) || same.contains("+$t") { return false } }
+    for p in l.pieces { if !p.how.is_empty() && !f.names.contains(p.text) && !y.rules.contains(p.text) { return false } }
+    true
+}
+
+/// "an" before a vowel's sound, near enough.
+pub fn with_article(words: str) -> str {
+    if words.is_empty() { return "" }
+    let low = std.text.lower(words)
+    for no in ["one", "uni", "use", "eu", "a ", "an ", "the "] { if low.starts_with(no) { return if no.ends_with(" ") { words.clone() } else { "a $words" } } }
+    for yes in ["hour", "honest", "heir", "a", "e", "i", "o", "u"] { if low.starts_with(yes) { return "an $words" } }
+    "a $words"
+}
+
+pub fn owned(name: str) -> str { if name.is_empty() { "" } else { "$name's" } }
+
+priv fn upper_first(t: str) -> str {
+    if t.is_empty() { return "" }
+    let end = t.floor_char_boundary(1)
+    if end == 0 { return t.clone() }
+    "${std.text.upper(t[0..1])}${t[1..t.len()]}"
+}
+
+/// As it stands in a title: "the Old Mill".
+pub fn titled(words: str) -> str {
+    let out: Vec<str> = []
+    for w in std.text.split(words, " ") { out.push(if SMALL.contains(w) { w.clone() } else { upper_first(w) }) }
+    std.text.join(out, " ")
+}
+
+priv const SMALL: Vec<str> = ["the", "a", "an", "of", "in", "on", "at", "with", "no", "and", "for", "to"]
+
+/// Whether the next word starts a sentence.
+priv fn opens(out: str) -> bool { out.is_empty() || out.ends_with(". ") || out.ends_with("? ") || out.ends_with("! ") || out.ends_with(": “") }
+
+/// Tells `text`, which may be a whole sentence or only `{a rule}`.
+pub fn Yarn.tell(y: Yarn, mut rng: std.rand.Rng, mut told: Told, f: Facts, text: str) -> str {
+    let same: Map<str, str> = Map.new<str, str>()
+    let out = ""
+    y.weave(mut rng, mut told, f, cut(text), mut same, mut out, 0)
+    out
+}
+
+priv fn Yarn.weave(y: Yarn, mut rng: std.rand.Rng, mut told: Told, f: Facts, pieces: Vec<Piece>, mut same: Map<str, str>, mut out: str, deep: u64) {
+    for p in pieces {
+        if p.how.is_empty() {
+            out.push(if opens(out) { upper_first(p.text) } else { p.text.clone() })
+            continue
+        }
+        let word = ""
+        let key = "${p.text}#${p.same}"
+        if f.names.get_view(p.text) is .Some(n) {
+            word = n.to_owned()
+            if f.shorts.get_view(p.text) is .Some(short) {
+                if same.contains(p.text) { word = short.to_owned() } else { same.insert(p.text.clone(), "") }
+            }
+            // "The" is only capital where a sentence starts.
+            if word.starts_with("The ") && !opens(out) { word = "the ${word[4..word.len()]}" }
+        } else if !p.same.is_empty() && same.contains(key) {
+            if same.get_view(key) is .Some(s) { word = s.to_owned() }
+        } else if deep < DEEP {
+            let .Some(lines) = y.rules.get_view(p.text) else { continue }
+            let at = pick(mut rng, mut told, p.text, lines, y, f, same)
+            let .Some(i) = at else { continue }
+            for t in lines[i].sets { same.insert("+$t", "") }
+            if p.same.is_empty() && p.how == "-" {
+                y.weave(mut rng, mut told, f, lines[i].pieces, mut same, mut out, deep + 1)
+                continue
+            }
+            // Woven by itself, as if in the middle of a sentence, so that it can be used again anywhere.
+            word = "~"
+            y.weave(mut rng, mut told, f, lines[i].pieces, mut same, mut word, deep + 1)
+            word = word[1..word.len()].clone()
+            if !p.same.is_empty() { same.insert(key, word.clone()) }
+        }
+        for how in std.text.split(p.how, "|") { word = match how { "s" => owned(word), "a" => with_article(word), "up" => upper_first(word), "title" => titled(word), _ => word } }
+        out.push(if opens(out) { upper_first(word) } else { word })
+    }
+}
+
+/// One of the lines that fit, from those told least often.
+priv fn pick(mut rng: std.rand.Rng, mut told: Told, rule: str, lines: Vec<Line>, y: Yarn, f: Facts, same: Map<str, str>) -> Option<u64> {
+    let none: Vec<u64> = Vec.filled(lines.len(), 0)
+    let times: Vec<u64> = told.times.get(rule) ?? none
+    let ways: Vec<u64> = []
+    let least: u64 = 0
+    for i in 0..lines.len() {
+        if !lines[i].fits(y, f, same) { continue }
+        if ways.is_empty() || times[i] < least { least = times[i]; ways = [] }
+        if times[i] == least { ways.push(i) }
+    }
+    if ways.is_empty() { return .None }
+    let i = ways[rng.below(ways.len())]
+    times[i] += 1
+    told.times.insert(rule.clone(), move times)
+    .Some(i)
+}
+
+/// How many different things a rule could say, if every line fits. Facts count as one.
+pub fn Yarn.ways(y: Yarn, rule: str) -> u64 { y.count(rule, 0) }
+
+priv const PLENTY: u64 = 1_000_000_000_000
+
+priv fn Yarn.count(y: Yarn, rule: str, deep: u64) -> u64 {
+    let .Some(lines) = y.rules.get_view(rule) else { return 1 }
+    if deep > DEEP { return 1 }
+    let all: u64 = 0
+    for l in lines {
+        let n: u64 = 1
+        let seen: Vec<str> = []
+        for p in l.pieces {
+            let key = "${p.text}#${p.same}"
+            if p.how.is_empty() || (!p.same.is_empty() && seen.contains(key)) { continue }
+            seen.push(key)
+            n = std.num.min(n * std.num.min(y.count(p.text, deep + 1), 1_000_000), PLENTY)
+        }
+        all = std.num.min(all + n, PLENTY)
+    }
+    all
+}
+
+/// What is wrong with the rules, for a test: names that are neither a rule nor one of `facts`, and rules with no line that
+/// can always be told.
+pub fn Yarn.faults(y: Yarn, facts: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    for (name, lines) in y.rules.entries() {
+        let always = false
+        for l in lines {
+            let free = l.with.is_empty() && l.without.is_empty()
+            for p in l.pieces {
+                if p.how.is_empty() { continue }
+                if facts.contains(p.text) { continue }
+                if !y.rules.contains(p.text) { out.push("$name: nothing is called ${p.text}") }
+            }
+            if free { always = true }
+        }
+        if !always { out.push("$name: every line has a condition") }
+    }
+    out
+}

@@ -6,5 +6,6 @@ Package {
     deps: [
         Dep { name: "folk" }
         Dep { name: "atlas" }
+        Dep { name: "yarn" }
     ]
 }

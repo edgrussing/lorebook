@@ -1,0 +1,6 @@
+/// Sentences grown from small parts: a grammar of rules, where any part can be added to without touching the others.
+Package {
+    name: "yarn"
+    src: "."
+    caps: []
+}

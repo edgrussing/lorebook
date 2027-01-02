@@ -1,0 +1,16 @@
+namespace book
+
+test "a land grows again as it was told when it was kept" {
+    for edition in 1..3u64 {
+        let w = world.grow_as(edition, 77, 1200)
+        let e = bit_entry(w, .Land)
+        let c = Campaign { entries: [e.clone()] }
+        let .Some(again) = c.land_of(e) else { assert false; return }
+        assert again.edition == edition && again.now == 1200
+        for i in 0..w.events.len() { assert again.events[i].text == w.events[i].text }
+    }
+    // A plain map from the map maker has nothing grown from it yet, so it gets the newest.
+    let map = Entry { kind: "place", name: "Somewhere", map: world.recipe(5) }
+    let c = Campaign { entries: [map.clone()] }
+    assert c.land_of(map) is .Some(w) && w.edition == world.EDITION
+}

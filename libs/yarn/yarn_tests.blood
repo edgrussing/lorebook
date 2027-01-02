@@ -1,0 +1,77 @@
+namespace yarn
+
+fn farm() -> Yarn {
+    let y = Yarn.new()
+    y.add("beast", ["owl", "goat", "heron"])
+    y.add("saw", ["{who} saw {beast|a}.", "[harbor] {beast|a} swam ashore.", "[!harbor] no boat came."])
+    y
+}
+
+test "names, articles, owners and capitals" {
+    let y = farm()
+    let f = Facts.new()
+    f.name("who", "The Miller")
+    f.name("town", "Wend")
+    let rng = std.rand.seeded(1)
+    let told = Told.new()
+    assert y.tell(mut rng, mut told, f, "{who} left {town|s} mill. Then {who} slept") == "The Miller left Wend's mill. Then the Miller slept"
+    assert with_article("owl") == "an owl" && with_article("goat") == "a goat" && with_article("hour") == "an hour" && with_article("one-eyed cat") == "a one-eyed cat"
+    for _ in 0..20 { let s = y.tell(mut rng, mut told, f, "{beast#1} and {beast#1|up}"); let two = std.text.split(s, " and "); assert two[0] == two[1] }
+}
+
+test "a line is told only where it fits, and never with a hole in it" {
+    let y = farm()
+    let rng = std.rand.seeded(2)
+    let inland = Facts.new()
+    for _ in 0..20 { let told = Told.new(); assert y.tell(mut rng, mut told, inland, "{saw}") == "No boat came." }
+    let coast = Facts.new()
+    coast.tag("harbor")
+    for _ in 0..20 { let told = Told.new(); assert y.tell(mut rng, mut told, coast, "{saw}").ends_with("swam ashore.") }
+}
+
+test "every line has its turn before one comes back" {
+    let y = farm()
+    let rng = std.rand.seeded(3)
+    let told = Told.new()
+    let f = Facts.new()
+    for _ in 0..10 {
+        let a = y.tell(mut rng, mut told, f, "{beast}")
+        let b = y.tell(mut rng, mut told, f, "{beast}")
+        let c = y.tell(mut rng, mut told, f, "{beast}")
+        assert a != b && b != c && a != c
+    }
+}
+
+test "somebody has their whole name once" {
+    let y = Yarn.new()
+    let f = Facts.new()
+    f.person("who", "Mara Vell", "Mara")
+    let rng = std.rand.seeded(5)
+    let told = Told.new()
+    for _ in 0..2 { assert y.tell(mut rng, mut told, f, "{who} ran. {who|s} dog ran too.") == "Mara Vell ran. Mara's dog ran too." }
+}
+
+test "one line can answer another" {
+    let y = Yarn.new()
+    y.add("act", ["[+siege] They camped there.", "[+storm] The roof went."])
+    y.add("title", ["[siege] The Siege", "[storm] The Storm", "[siege storm] Both"])
+    let rng = std.rand.seeded(6)
+    let told = Told.new()
+    for _ in 0..12 { let t = y.tell(mut rng, mut told, Facts.new(), "{act} {title}"); assert t == "They camped there. The Siege" || t == "The roof went. The Storm" }
+}
+
+test "counting, and finding what is wrong" {
+    let y = farm()
+    assert y.ways("beast") == 3 && y.ways("saw") == 7
+    assert y.faults(["who"]).is_empty()
+    y.add("odd", ["[harbor] {nobody}"])
+    assert y.faults(["who"]).len() == 2
+}
+
+test "rules that go round in circles still end" {
+    let y = Yarn.new()
+    y.add("a", ["x{a}"])
+    let rng = std.rand.seeded(4)
+    let told = Told.new()
+    assert y.tell(mut rng, mut told, Facts.new(), "{a}").len() < 30 && y.ways("a") == 1
+}

@@ -106,6 +106,7 @@ Everything is Blood, including the page, which runs in the browser as WebAssembl
 | `libs/recall` | Library: answers a question with the passages that best fit it, allowing for other words, typos and time |
 | `libs/folk` | Library: names for people, towns and inns, and quick characters, from a seed |
 | `libs/world` | Library: a region's history, powers, towns and people, grown from a seed on an `atlas` map |
+| `libs/yarn` | Library: sentences grown from small parts, where a later line can answer an earlier one |
 | `libs/atlas` | Library: maps of dungeons, towns and regions as SVG, from a seed |
 | `libs/trove` | Library: items, treasure, tavern and villain details, from a seed |
 | `libs/rolls` | Library: random tables written as plain lines, with ranges and tables inside tables |
