@@ -91,6 +91,11 @@ h1.title{margin:0}
 .need b{font:600 21px/1.15 var(--display);color:var(--vellum)}
 .need small{font-size:14px;line-height:1.25;color:var(--dim)}
 .needs+.link{margin-top:6px}
+.begins{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:6px 0 18px}
+.begin{display:flex;flex-direction:column;gap:2px;padding:14px 16px;background:var(--gilt);border:1px solid var(--gilt);border-radius:6px;color:#1a140a;text-align:left}
+.begin:hover{background:#d6b766}
+.begin b{font:600 23px/1.15 var(--display)}
+.begin small{font-size:15px;line-height:1.3}
 .more{margin-bottom:30px}
 ::-webkit-search-cancel-button{filter:grayscale(1) brightness(1.6)}
 .names{display:flex;flex-wrap:wrap;gap:8px}
@@ -218,6 +223,7 @@ textarea{resize:vertical;line-height:1.6}
 .answer p{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--vellum)}
 
 dialog{background:var(--ink2);color:var(--parch);border:1px solid var(--line2);border-radius:6px;padding:22px;width:min(440px,calc(100vw - 32px))}
+dialog ul{padding-left:20px}
 dialog::backdrop{background:rgba(8,6,3,.7)}
 .note:empty{display:none}
 .file{position:relative;margin:0;font-size:16px;cursor:pointer}

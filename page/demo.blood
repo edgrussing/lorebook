@@ -38,7 +38,7 @@ priv fn State.pretend(mut s: State, why: Why, req: web.Request) -> web.Response 
             let i = s.stand_in.add(body_as<book.Entry>(req)?)?
             reply(s.stand_in.entries[i])
         },
-        .BringIn | .WrapIn | .MovesIn | .LandIn => reply(s.stand_in.add_all(body_as<Vec<book.Entry>>(req)?)?),
+        .BringIn | .WrapIn | .MovesIn | .LandIn | .BeginIn => reply(s.stand_in.add_all(body_as<Vec<book.Entry>>(req)?)?),
         .SaveTitle | .SaveCalendar => {
             let i = s.stand_in.entitle(body_as<book.Title>(req)?)?
             reply(s.stand_in.campaigns[i])

@@ -1,0 +1,166 @@
+/// Something to play for an empty notebook: one evening or a whole campaign, looked at first and then kept.
+namespace page
+
+/// The box while it is open.
+pub struct Beginning {
+    pub long: bool = false,
+    /// How many play, and at what level.
+    pub players: u64 = 4,
+    pub level: u64 = 1,
+    pub seed: u64 = 0,
+    /// Nothing while the monsters are still on their way.
+    pub made: Option<book.Beginning> = .None,
+    /// The campaign it is on its way into, or "" for a new one. Nothing if it isn't on its way.
+    pub going: Option<str> = .None,
+    pub note: str = "",
+}
+
+/// Nobody plays with more than this.
+priv const MOST: u64 = 8
+
+/// Opens the box, with one made already.
+pub fn State.ask_begin(mut s: State, long: bool, mut c: web.Cmds<Msg>) {
+    s.saves.hurry()
+    c.show_modal(box_id(.Begin))
+    if s.begin.going is .Some(_) { return }
+    s.seed = s.seed.wrapping_add(0x9e37_79b9_7f4a_7c15)
+    s.begin = Beginning { long, seed: s.seed, level: if long { 1 } else { 3 } }
+    s.fetch_rules(mut c)
+    s.begin_now()
+}
+
+/// Makes it, once it is known whether there are monsters.
+pub fn State.begin_now(mut s: State) {
+    if s.begin.seed == 0 || s.rules_asked || s.begin.going is .Some(_) { return }
+    let levels: Vec<u64> = []
+    for _i in 0..s.begin.players { levels.push(s.begin.level) }
+    let ask = book.BeginAsk { long: s.begin.long, seed: s.begin.seed, levels }
+    let none = book.Rules {}
+    let made = book.begin(ask, s.rules ?? none)
+    s.begin.made = .Some(move made)
+}
+
+pub fn State.begin_again(mut s: State) {
+    if s.begin.going is .Some(_) { return }
+    s.begin.seed = s.begin.seed.wrapping_add(0x9e37_79b9_7f4a_7c15)
+    s.begin.note = ""
+    s.begin_now()
+}
+
+pub fn State.begin_for(mut s: State, players: Option<u64>, level: Option<u64>) {
+    if players is .Some(n) { s.begin.players = std.num.max(1, std.num.min(n, MOST)) }
+    if level is .Some(n) { s.begin.level = std.num.max(1, std.num.min(n, 20)) }
+    s.begin_now()
+}
+
+/// Sends it off: into the open campaign, or as a campaign of its own.
+pub fn State.begin_keep(mut s: State, mut c: web.Cmds<Msg>) {
+    if s.begin.going is .Some(_) { return }
+    let .Some(b) = s.begin.made else { return }
+    let camp = b.camp.clone()
+    let into = if s.home { "" } else { s.here.clone() }
+    s.begin.going = .Some(into.clone())
+    s.begin.note = ""
+    if into.is_empty() {
+        s.send(.TakeIn, web.Request.post_json("/api/take-in", camp), mut c)
+        return
+    }
+    // They can't point at each other until they have their own ids.
+    let all: Vec<book.Entry> = []
+    for e in camp.entries { all.push(book.Entry { id: "", rev: 0, campaign: into.clone(), who: "", past: [], ties: [], ..e.clone() }) }
+    s.send(.BeginIn, web.Request.post_json("/api/bring-in", all), mut c)
+}
+
+/// The id that a page of `camp` got.
+priv fn id_now(camp: book.Campaign, added: Vec<book.Entry>, id: str) -> str {
+    if camp.index_of(id) is .Some(k) { if k < added.len() { return added[k].id.clone() } }
+    ""
+}
+
+/// The pages are in the open campaign, in the order they were sent.
+pub fn State.begun(mut s: State, added: Vec<book.Entry>, mut c: web.Cmds<Msg>) {
+    let .Some(b) = s.begin.made.take() else { s.begin = Beginning {}; return }
+    let first = ""
+    for i in 0..added.len() {
+        let e = added[i].clone()
+        if i < b.camp.entries.len() {
+            let was = b.camp.entries[i]
+            e.who = id_now(b.camp, added, was.who)
+            for t in was.ties { let to = id_now(b.camp, added, t.to); if !to.is_empty() { e.ties.push(book.Tie { to, ..t.clone() }) } }
+        }
+        if e.kind == "note" { first = e.id.clone() }
+        let changed = !e.who.is_empty() || !e.ties.is_empty()
+        let id = e.id.clone()
+        s.shelf.entries.push(move e)
+        if changed { s.saves.touch(id) }
+    }
+    s.begin = Beginning {}
+    c.close_dialog(box_id(.Begin))
+    s.saves.hurry()
+    s.keep_copy(mut c)
+    s.reread()
+    if !first.is_empty() { s.open(first) }
+    s.saved = said("Added ${counted(added.len(), "page", "pages")}")
+}
+
+/// A campaign of its own was just opened. Its first page is the one to run the evening from.
+pub fn State.begun_anew(mut s: State, mut c: web.Cmds<Msg>) {
+    if s.begin.going is .None { return }
+    s.begin = Beginning {}
+    c.close_dialog(box_id(.Begin))
+    for e in s.campaign.entries { if e.kind == "note" && !e.trashed { s.open(e.id.clone()); return } }
+}
+
+// ── What it looks like ───────────────────────────────────────────────────────
+
+/// The two ways to have something to play at once.
+pub fn draw_begins(mut v: web.View<Msg>) {
+    v.div(class: "begins", key: "begins") { v =>
+        for x in [(false, "Generate a one-shot", "One evening, ready to run"), (true, "Generate a campaign", "A land, a villain, and session 1")] {
+            v.button_with(if x.0 { "begin-campaign" } else { "begin-evening" }, .AskBegin(x.0), class: "begin") { v =>
+                v.el("b") { v => v.text(x.1) }
+                v.small { v => v.text(x.2) }
+            }
+        }
+    }
+}
+
+pub fn draw_begin(s: State, mut v: web.View<Msg>) {
+    let b = s.begin
+    let title = if b.long { "Generate a campaign" } else { "Generate a one-shot" }
+    let busy = b.going is .Some(_)
+    v.el("dialog", key: box_key(.Begin), label: title, class: "broad") { v =>
+        v.h2 { v => v.text(title) }
+        v.div(class: "row") { v =>
+            v.label { v =>
+                v.text("Players ")
+                v.select(key: "begin-players") { v =>
+                    v.on_change { move t => .BeginFor(std.num.parse_u64(t) ?? 4, 0) }
+                    for n in 1..MOST + 1 { v.option("$n", "$n", n == b.players) }
+                }
+            }
+            v.label { v =>
+                v.text("Level ")
+                v.select(key: "begin-level") { v =>
+                    v.on_change { move t => .BeginFor(0, std.num.parse_u64(t) ?? 1) }
+                    for n in 1..21u64 { v.option("$n", "$n", n == b.level) }
+                }
+            }
+        }
+        if b.made is .Some(m) {
+            v.section(key: "begin-made", label: "What you get") { v =>
+                v.h3 { v => v.text(m.title) }
+                v.p { v => v.text(m.pitch) }
+                v.ul { v => for i in 0..m.holds.len() { let key = "h$i"; v.li(key: key) { v => v.text(m.holds[i]) } } }
+            }
+            v.p(class: "note") { v => v.text("It all becomes ordinary pages that you can change. This tells you what is really going on, so don't show it to your players.") }
+        } else { v.p(class: "note") { v => v.text("Finding the monsters…") } }
+        if !s.rules_note.is_empty() && s.rules is .None { v.p(class: "note") { v => v.text("The monsters couldn't be loaded, so the fights are left for you to fill in.") } }
+        draw_problem(b.note, mut v)
+        v.div(class: "row") { v =>
+            v.button("begin-keep", if busy { "Saving…" } else { "Start with this" }, .BeginKeep, class: "btn gold", disabled: busy || b.made is .None)
+            v.button("begin-again", "Another one", .BeginAgain, class: "btn", disabled: busy || b.made is .None)
+            v.button("cancel", "Cancel", .Close(.Begin), class: "btn quiet")
+        }
+    }
+}

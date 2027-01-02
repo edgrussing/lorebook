@@ -1,0 +1,7 @@
+/// One evening's adventure, grown from a seed around people and places somebody already has.
+Package {
+    name: "scenario"
+    src: "."
+    caps: []
+    deps: [Dep { name: "yarn" }]
+}

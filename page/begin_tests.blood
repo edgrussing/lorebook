@@ -1,0 +1,81 @@
+namespace page
+
+fn beasts() -> book.Rules { book.Rules { beasts: [book.Beast { name: "Salt Ghast", kind: "Undead", cr: .of(1), text: "" }] } }
+
+/// An open notebook with these campaigns and nothing in them.
+fn bare(campaigns: Vec<book.Title>) -> web.TestApp<State, Msg> fails { std.NotFound } {
+    opened(book.Shelf { campaigns: campaigns.clone() })?
+}
+
+test "an empty campaign offers both, and keeping one fills it with pages that point at each other" {
+    let t = bare([book.Title { id: "c1", name: "Test" }])?
+    let html = t.render_html()
+    assert html.contains("Generate a one-shot") && html.contains("Generate a campaign")
+    t.send(.AskBegin(false))
+    assert t.state().begin.made is .None && t.render_html().contains("Finding the monsters")
+    let asked = only(t)
+    assert asked.1.url == "/rules.json"
+    t.reply_json(asked.0, 200, beasts())
+    let .Some(m) = t.state().begin.made else { assert false; return }
+    let sent = m.camp.clone()
+    assert t.render_html().contains(m.title) && t.render_html().contains("Salt Ghast")
+    t.send(.BeginKeep)
+    t.send(.BeginKeep)
+    let out = only(t)
+    assert out.1.url == "/api/bring-in"
+    let all = std.json.decode<Vec<book.Entry>>(body_of(out.1)) ?? []
+    assert all.len() == sent.entries.len()
+    for e in all { assert e.campaign == "c1" && e.who.is_empty() && e.ties.is_empty() }
+    let back: Vec<book.Entry> = []
+    for i in 0..all.len() { back.push(book.Entry { id: "e${i + 40}", rev: 1, ..all[i].clone() }) }
+    t.reply_json(out.0, 200, back)
+    let c = t.state().campaign
+    for i in 0..sent.entries.len() {
+        let was = sent.entries[i]
+        let .Some(k) = c.index_of("e${i + 40}") else { assert false; return }
+        assert c.entries[k].name == was.name && c.called(c.entries[k].who) == sent.called(was.who)
+        assert c.entries[k].ties.len() == was.ties.len()
+        for n in 0..was.ties.len() { assert c.called(c.entries[k].ties[n].to) == sent.called(was.ties[n].to) }
+    }
+    // It opens on the page to run the evening from, and the offer is gone.
+    let .Some(i) = c.index_of(t.state().current) else { assert false; return }
+    assert c.entries[i].name.starts_with("Tonight: ")
+    t.send(.Go(.Overview))
+    assert !t.render_html().contains("begin-evening")
+}
+
+test "with no campaign at all it becomes one" {
+    let t = bare([])?
+    assert t.render_html().contains("Generate a campaign")
+    t.send(.AskBegin(true))
+    t.reply_json(only(t).0, 200, beasts())
+    let .Some(m) = t.state().begin.made else { assert false; return }
+    let title = m.title.clone()
+    t.send(.BeginKeep)
+    let out = only(t)
+    assert out.1.url == "/api/take-in"
+    let shelf = book.Shelf {}
+    let at = shelf.take_in(std.json.decode<book.Campaign>(body_of(out.1))?) catch { _ => { assert false; return } }
+    t.reply_json(out.0, 200, shelf.campaigns[at])
+    t.reply_json(only(t).0, 200, book.Notebook { shelf, claude: false })
+    assert t.state().campaign.name == title && !t.state().home
+    let .Some(i) = t.state().campaign.index_of(t.state().current) else { assert false; return }
+    assert t.state().campaign.entries[i].name.starts_with("Session 1: ")
+    assert t.state().begin.made is .None
+}
+
+test "another one is another one, the party can change, and a failure loses nothing" {
+    let t = bare([book.Title { id: "c1", name: "Test" }])?
+    t.send(.AskBegin(false))
+    t.reply_json(only(t).0, 404, book.Problem { message: "Gone." })
+    let .Some(a) = t.state().begin.made else { assert false; return }
+    let first = a.camp.clone()
+    assert t.render_html().contains("left for you to fill in")
+    t.send(.BeginFor(6, 0))
+    assert t.state().begin.made is .Some(x) && x.title == first.name && x.camp.party.contains("6 characters")
+    t.send(.BeginAgain)
+    assert t.state().begin.made is .Some(x) && x.camp != first
+    t.send(.BeginKeep)
+    t.reply_json(only(t).0, 400, book.Problem { message: "Full up." })
+    assert t.state().begin.made is .Some(_) && t.render_html().contains("Full up.") && t.render_html().contains("Start with this")
+}

@@ -102,9 +102,10 @@ pub fn draw_overview(s: State, mut v: web.View<Msg>) {
 
 priv fn draw_welcome(mut v: web.View<Msg>) {
     v.div(key: "welcome") { v =>
-        v.p { v => v.text("Start with what you know: who the characters are, and a few lines about your last session. Names link themselves as you write, and you can ask about anything you've written.") }
+        draw_begins(mut v)
+        v.p { v => v.text("Or start with what you know: who the characters are, and a few lines about your last session. Names link themselves as you write, and you can ask about anything you've written.") }
         v.div(class: "row") { v =>
-            v.button("own", "Add a character", .AskNew("character", ""), class: "btn gold")
+            v.button("own", "Add a character", .AskNew("character", ""), class: "btn quiet")
             v.button("first", "Write up a session", .AskNew("session", ""), class: "btn quiet")
             v.button("bring", "Bring in notes I have", .AskBring, class: "btn quiet")
         }

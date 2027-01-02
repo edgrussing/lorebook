@@ -1,0 +1,111 @@
+/// One evening's adventure for a tabletop game: somebody asks for help, it gets worse, there is a place to go and
+/// somebody to face, and not all of it is what it looked like. The caller brings the people and the places, and this
+/// says what happens between them. What went wrong and what is really behind it are drawn apart, and any of the one goes
+/// with any of the other.
+namespace scenario
+
+/// Who and where. The names are used as they are. A person is `(full name, what they're called after that)`.
+pub struct Cast {
+    /// Who asks for help.
+    pub patron: (str, str),
+    /// Whoever it happened to.
+    pub victim: (str, str),
+    /// Who is behind it, or seems to be.
+    pub culprit: (str, str),
+    /// Who saw something.
+    pub witness: (str, str),
+    pub town: str,
+    /// Where it ends, such as "The Salt Cellars".
+    pub place: str,
+}
+
+pub struct Scene {
+    pub title: str,
+    pub text: str,
+    /// About how long it takes, in minutes.
+    pub minutes: u64,
+    /// The sort of creature to fight in it, or "" if it isn't a fight. "Any" leaves it open.
+    pub foes: str,
+}
+
+pub struct Scenario {
+    /// One of [[CASES]].
+    pub case: str,
+    /// One of [[TWISTS]].
+    pub twist: str,
+    pub title: str,
+    /// What it's about, in a sentence or two.
+    pub pitch: str,
+    /// What the patron wants done, and what they offer.
+    pub ask: str,
+    pub reward: str,
+    /// Five, in the order they're played.
+    pub scenes: Vec<Scene>,
+    /// What is really going on.
+    pub truth: str,
+    /// Three ways to find that out, each in another scene and each a single sentence.
+    pub clues: Vec<str>,
+    /// How it can end.
+    pub endings: Vec<str>,
+}
+
+/// What went wrong.
+pub const CASES: Vec<str> = ["missing", "theft", "haunting", "beast", "delivery", "raid", "murder", "heist", "fair", "door", "sleep", "ransom"]
+
+/// What is behind it.
+pub const TWISTS: Vec<str> = ["hired", "guarding", "willing", "framed", "copy", "bait", "kin", "debt", "late"]
+
+/// The sorts of creature that belong in the two fights of a case.
+priv fn foes_of(case: str) -> (str, str) {
+    match case {
+        "missing" => ("Beast", "Humanoid"),
+        "theft" => ("Humanoid", "Construct"),
+        "haunting" => ("Undead", "Undead"),
+        "beast" => ("Beast", "Monstrosity"),
+        "delivery" => ("Humanoid", "Any"),
+        "raid" => ("Humanoid", "Giant"),
+        "murder" => ("Humanoid", "Fiend"),
+        "heist" => ("Construct", "Humanoid"),
+        "fair" => ("Beast", "Fey"),
+        "door" => ("Ooze", "Aberration"),
+        "sleep" => ("Plant", "Fey"),
+        _ => ("Humanoid", "Monstrosity"),
+    }
+}
+
+/// Plans one. `cases` and `twists` are those that may be used, and [[CASES]] and [[TWISTS]] are all of them. The same seed
+/// and cast always give the same adventure.
+pub fn plan(seed: u64, cast: Cast, cases: Vec<str>, twists: Vec<str>) -> Scenario {
+    let y = rules()
+    let rng = std.rand.seeded(seed)
+    let told = yarn.Told.new()
+    let case = cases[rng.below(cases.len())].clone()
+    let twist = twists[rng.below(twists.len())].clone()
+    let f = yarn.Facts.new()
+    f.person("patron", cast.patron.0, cast.patron.1)
+    f.person("victim", cast.victim.0, cast.victim.1)
+    f.person("culprit", cast.culprit.0, cast.culprit.1)
+    f.person("witness", cast.witness.0, cast.witness.1)
+    f.name("town", cast.town)
+    f.name("place", cast.place)
+    f.tag(case)
+    f.tag(twist)
+    // It's the same thing all evening.
+    f.name("thing", y.tell(mut rng, mut told, f, "{things}"))
+    let title = y.tell(mut rng, mut told, f, "{$case.title}")
+    let pitch = y.tell(mut rng, mut told, f, "{$case.pitch}")
+    let ask = y.tell(mut rng, mut told, f, "{$case.ask}")
+    let reward = y.tell(mut rng, mut told, f, "{reward}")
+    let sorts = foes_of(case)
+    let scenes: Vec<Scene> = []
+    let clues: Vec<str> = []
+    for k in 0..3 { clues.push(y.tell(mut rng, mut told, f, if k == 1 { "{$case.clue}" } else { "{$twist.clue}" })) }
+    for x in [("open", 20u64, ""), ("find", 40u64, ""), ("turn", 40u64, sorts.0), ("lair", 50u64, ""), ("stand", 45u64, sorts.1)] {
+        let title = y.tell(mut rng, mut told, f, "{scene.${x.0}}")
+        let text = y.tell(mut rng, mut told, f, if x.0 == "open" { "{$case.open} {mood}" } else if x.0 == "stand" { "{$case.stand} {$twist.stand}" } else { "{$case.${x.0}}" })
+        scenes.push(Scene { title, text, minutes: x.1, foes: x.2.clone() })
+    }
+    let truth = y.tell(mut rng, mut told, f, "{$twist.truth}")
+    let endings = [y.tell(mut rng, mut told, f, "{$case.won}"), y.tell(mut rng, mut told, f, "{$twist.end}"), y.tell(mut rng, mut told, f, "{$case.lost}")]
+    Scenario { case, twist, title, pitch, ask, reward, scenes, truth, clues, endings: endings.to_vec() }
+}

@@ -1,0 +1,330 @@
+/// Something to play when there is nothing yet: one evening, or a whole campaign with its first evening laid out. It is
+/// an ordinary campaign of ordinary pages, so everything else works on it from the start.
+namespace book
+
+pub struct BeginAsk {
+    /// A campaign, and not one evening.
+    pub long: bool = false,
+    pub seed: u64 = 0,
+    /// One for each player. Empty leaves the monsters out.
+    pub levels: Vec<u64> = [],
+}
+
+pub struct Beginning {
+    pub title: str,
+    pub pitch: str,
+    /// What is in it, a line for each thing worth saying before it is kept.
+    pub holds: Vec<str>,
+    /// The pages, with ids that only mean something among themselves.
+    pub camp: Campaign,
+}
+
+/// Who an adventure is about and where, as pages that are there already.
+priv struct Players { patron: str, victim: str, culprit: str, witness: str, town: str }
+
+/// What became of an adventure in the notes.
+priv struct Staged { title: str, pitch: str, place: str, quest: str, fights: Vec<str> }
+
+/// A number of its own for each part, so that changing one leaves the others alone.
+priv fn part_seed(seed: u64, part: u64) -> u64 {
+    let rng = std.rand.seeded(seed.wrapping_add(part.wrapping_mul(0x9e37_79b9_7f4a_7c15)))
+    rng.below(4_294_967_296)
+}
+
+/// Adds a page, and gives its id.
+priv fn Campaign.put(mut c: Campaign, move e: Entry) -> str {
+    let i = c.add(move e) catch { _ => return "" }
+    c.entries[i].id.clone()
+}
+
+/// Full name, and what they're called after that.
+priv fn called_twice(name: str) -> (str, str) { (name.clone(), std.text.split(name, " ")[0].clone()) }
+
+priv fn Campaign.tie(mut c: Campaign, from: str, to: str, how: str) {
+    let .Some(i) = c.index_of(from) else { return }
+    for t in c.entries[i].ties { if t.to == to { return } }
+    c.entries[i].ties.push(Tie { to: to.clone(), how: how.clone() })
+}
+
+/// Creatures for a fight: of the sort that belongs there if this party can fight any, and otherwise whatever fits.
+priv fn foes_for(rules: Rules, sort: str, levels: Vec<u64>, hard: tabletop.Difficulty, seed: u64) -> Vec<Foe> {
+    let none: Vec<Foe> = []
+    if levels.is_empty() { return none }
+    let any = sort == "Any"
+    let found = pick_foes(Hunt { sort: if any { "" } else { sort.clone() } }.find(rules, none), levels, hard, seed)
+    if !found.is_empty() || any { return found }
+    pick_foes(Hunt {}.find(rules, none), levels, hard, seed)
+}
+
+/// What somebody is in the story, at the top of their page.
+priv fn Campaign.cast_as(mut c: Campaign, id: str, line: str) {
+    let .Some(i) = c.index_of(id) else { return }
+    // They're in the middle of this, so they aren't doing whatever strangers do.
+    let out = "In “$line"
+    let doing = "${slot_title("here")}: "
+    for x in std.text.split(c.entries[i].body, "\n\n") { if !x.starts_with(doing) { out.push("\n\n$x") } }
+    c.entries[i].body = out
+}
+
+/// Puts an adventure in the notes: where it ends, what is asked, what is behind it, and each scene if `whole`.
+priv fn Campaign.stage(mut c: Campaign, ask: BeginAsk, rules: Rules, part: u64, who: Players, cases: Vec<str>, twists: Vec<str>, whole: bool) -> (scenario.Scenario, Staged) {
+    let seed = part_seed(ask.seed, part)
+    let recipe = atlas.recipe("dungeon", seed)
+    let map = atlas.draw("dungeon", seed)
+    let cast = scenario.Cast {
+        patron: called_twice(c.called(who.patron)), victim: called_twice(c.called(who.victim)), culprit: called_twice(c.called(who.culprit)), witness: called_twice(c.called(who.witness)),
+        town: c.called(who.town), place: map.name.clone(),
+    }
+    let s = scenario.plan(seed, cast, cases, twists)
+    let lair = place_of(map, recipe)
+    lair.body = "Near ${cast.town}. “${s.title}” ends here.\n\n${lair.body}"
+    let place = c.put(move lair)
+
+    let quest = Entry { kind: "quest", name: clip(s.title, 190), summary: s.ask.clone(), body: s.pitch.clone(), status: "open", who: who.patron.clone() }
+    quest.set_detail("reward", s.reward.clone())
+    let asked = c.put(move quest)
+    let secret = Entry { kind: "secret", name: clip("What is behind “${s.title}”", 190), summary: s.truth.clone(), status: "hidden", who: who.culprit.clone() }
+    secret.set_detail("clues", std.text.join(s.clues, "\n"))
+    c.put(move secret)
+
+    let called = s.title.clone()
+    c.cast_as(who.patron, "$called”: asks the party for help.")
+    c.cast_as(who.victim, "$called”: whoever it happened to.")
+    c.cast_as(who.culprit, "$called”: who is behind it, or looks like it.")
+    c.cast_as(who.witness, "$called”: saw something.")
+    if c.index_of(who.victim) is .Some(i) {
+        if s.case == "haunting" || s.case == "murder" { c.entries[i].status = "dead" }
+        if s.case == "missing" || s.case == "ransom" { c.entries[i].status = "missing" }
+    }
+    c.tie(who.patron, who.victim, "trusts")
+    c.tie(who.witness, who.culprit, "distrusts")
+
+    let fights: Vec<str> = []
+    if whole {
+        for n in 0..s.scenes.len() {
+            let x = s.scenes[n]
+            let body = x.text.clone()
+            if !x.foes.is_empty() {
+                let last = n + 1 == s.scenes.len()
+                let foes = foes_for(rules, x.foes, ask.levels, if last { .High } else { .Moderate }, part_seed(seed, 20 + n))
+                if foes.is_empty() { body.push("\n\nThere's a fight here. Pick the monsters under I need this, Encounter.") } else {
+                    body.push("\n\n${fight_words(ask.levels, foes)}")
+                    let lines: Vec<str> = []
+                    for f in foes { lines.push("${f.count} × ${f.name}") }
+                    fights.push(std.text.join(lines, ", "))
+                }
+            }
+            c.put(Entry { kind: "encounter", name: clip("Scene ${n + 1}: ${x.title}", 190), summary: "About ${x.minutes} minutes.", body, status: "planned" })
+        }
+    }
+    let staged = Staged { title: s.title.clone(), pitch: s.pitch.clone(), place, quest: asked, fights }
+    (s, staged)
+}
+
+/// The evening on one page, to run it from.
+priv fn run_sheet(s: scenario.Scenario, name: str, more: str) -> Entry {
+    let scenes: Vec<str> = []
+    for n in 0..s.scenes.len() { scenes.push("${n + 1}. Scene ${n + 1}: ${s.scenes[n].title} (${s.scenes[n].minutes} minutes)") }
+    let clues: Vec<str> = []
+    for x in s.clues { clues.push("- $x") }
+    let ends: Vec<str> = []
+    for x in s.endings { ends.push("- $x") }
+    Entry {
+        kind: "note", name: clip(name, 190), summary: "${s.title}, ready to run. About ${hours(s)}.",
+        body: "How it starts: ${s.pitch}\n\nWhat they're asked: ${s.ask} ${s.reward}.\n\nThe evening:\n${std.text.join(scenes, "\n")}\n\nWhat is really going on: ${s.truth}\n\nWhat gives it away:\n${std.text.join(clues, "\n")}\n\nHow it can end:\n${std.text.join(ends, "\n")}\n\nIf time runs short, leave out scene 3.$more",
+    }
+}
+
+priv fn hours(s: scenario.Scenario) -> str {
+    let all: u64 = 0
+    for x in s.scenes { all += x.minutes }
+    "${all / 60} hours${if all % 60 >= 15 { " and a bit" } else { "" }}"
+}
+
+/// Makes something to play. The same ask and rules always make the same.
+pub fn begin(ask: BeginAsk, rules: Rules) -> Beginning {
+    if ask.long { begin_campaign(ask, rules) } else { begin_evening(ask, rules) }
+}
+
+priv fn party_words(levels: Vec<u64>) -> str {
+    if levels.is_empty() { "" } else { "${levels.len()} ${if levels.len() == 1 { "character" } else { "characters" }} of level ${levels[0]}" }
+}
+
+priv fn begin_evening(ask: BeginAsk, rules: Rules) -> Beginning {
+    let c = Campaign {}
+    let empty = Campaign {}
+    let home = part_seed(ask.seed, 1)
+    let recipe = atlas.recipe("town", home)
+    let town = c.put(place_of(atlas.draw("town", home), recipe))
+
+    // Four people with four first names, and none of them children.
+    let ids: Vec<str> = []
+    let firsts: Vec<str> = []
+    let n: u64 = 0
+    while ids.len() < 4 && n < 200 {
+        n += 1
+        let p = empty.stranger(PersonAsk { seed: part_seed(ask.seed, 100 + n) })
+        let first = called_twice(p.name).1
+        let young = false
+        for x in p.parts { if x.slot == "look" && x.template == folk.AGES[0] { young = true } }
+        if young || firsts.contains(first) { continue }
+        firsts.push(first)
+        // Why a stranger would be on the road is for another day. This is their own story.
+        let parts: Vec<Part> = []
+        for x in p.parts { if !ELSEWHERE.contains(x.slot) { parts.push(x.clone()) } }
+        ids.push(c.put(Person { name: p.name.clone(), parts }.page()))
+    }
+    let who = Players { patron: ids[0].clone(), victim: ids[1].clone(), culprit: ids[2].clone(), witness: ids[3].clone(), town: town.clone() }
+    let culprit = who.culprit.clone()
+    let (s, done) = c.stage(ask, rules, 2, who, scenario.CASES, scenario.TWISTS, true)
+
+    let prize = c.make(MakeAsk { what: "item", place: done.place.clone(), seed: part_seed(ask.seed, 3) }).to_entry()
+    prize.who = culprit
+    let found = prize.name.clone()
+    c.put(move prize)
+    c.put(run_sheet(s, "Tonight: ${s.title}", "\n\nWorth finding at the end: $found."))
+
+    c.name = clip(done.title, 90)
+    c.party = party_words(ask.levels)
+    let people: Vec<str> = []
+    for id in ids { people.push(c.called(id)) }
+    let holds = ["Five scenes, about ${hours(s)}", "People: ${std.text.join(people, ", ")}", "Places: ${c.called(town)} and ${in_a_sentence(c.called(done.place))}, with maps", "A secret with three clues, and three ways it can end", "Something worth finding: $found"]
+    let lines: Vec<str> = holds.to_vec()
+    for f in done.fights { lines.push("A fight: $f") }
+    Beginning { title: done.title.clone(), pitch: done.pitch.clone(), holds: lines, camp: c }
+}
+
+priv const ELSEWHERE: Vec<str> = ["here", "want", "pressed", "tie", "haunt", "secret"]
+
+priv fn in_a_sentence(name: str) -> str { if name.starts_with("The ") { "the ${name[4..name.len()]}" } else { name.clone() } }
+
+/// The power whose leader is the trouble: one that has something against whoever runs the first town, if there is any.
+priv fn villain_of(w: world.World, start: u64) -> u64 {
+    let ruler = w.towns[start].ruler
+    let out: Option<u64> = .None
+    for i in 0..w.powers.len() {
+        if i == ruler || leader(w, i) is .None { continue }
+        if out is .None { out = .Some(i) }
+        for x in w.stances(i) { if x.to == ruler && warmth(x.how) < 0 { return i } }
+    }
+    out ?? ruler
+}
+
+/// What of a land's history anybody needs on the first evening: how the powers began, what the omens go back to, and
+/// the last of what happened in the first town.
+priv fn needed_past(w: world.World, start: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for p in w.powers { if p.from is .Some(k) { out.push(k) } }
+    for o in w.omens { if o.because is .Some(k) { out.push(k) } }
+    let here = w.past_of(start)
+    for k in 0..here.len() { if k + 3 >= here.len() { out.push(here[k]) } }
+    out.sort()
+    out.dedup()
+    out
+}
+
+/// The page of `b`, which is in the same place in `ids` as it is in `bits`.
+priv fn id_of(bits: Vec<Bit>, ids: Vec<str>, b: Bit) -> str {
+    for i in 0..bits.len() { if bits[i] == b { return ids[i].clone() } }
+    ""
+}
+
+priv fn begin_campaign(ask: BeginAsk, rules: Rules) -> Beginning {
+    let c = Campaign {}
+    let w = world.grow_as(world.EDITION, part_seed(ask.seed, 1), 0)
+    let start = part_seed(ask.seed, 2) % w.towns.len()
+    let bad = villain_of(w, start)
+
+    let bits: Vec<Bit> = [.Land]
+    for i in 0..w.towns.len() { bits.push(.Town(i)) }
+    for i in 0..w.powers.len() { bits.push(.Power(i)) }
+    // Only the leaders the party may soon meet. The others can be looked up in the land.
+    let next = (start + 1) % w.towns.len()
+    for i in [w.towns[start].ruler, w.towns[next].ruler, bad] { if leader(w, i) is .Some(b) { if !bits.contains(b) { bits.push(b) } } }
+    for i in needed_past(w, start) { bits.push(.Event(i)) }
+    for i in 0..w.omens.len() { bits.push(.Omen(i)) }
+    // Three adventures with four people each: the first two where it starts, and the last one town on.
+    let firsts: Vec<str> = []
+    let crew: Vec<Vec<Bit>> = []
+    for k in 0..3u64 {
+        let t = if k == 2 { next } else { start }
+        let four: Vec<Bit> = []
+        for n in 0..60u64 {
+            if four.len() == 4 { break }
+            let b = Bit.Person(t, n)
+            if bits.contains(b) || w.leads(t, n) is .Some(_) { continue }
+            let p = w.person(t, n)
+            let first = called_twice(p.name).1
+            if p.age < 18 || firsts.contains(first) { continue }
+            firsts.push(first)
+            bits.push(b)
+            four.push(b)
+        }
+        crew.push(move four)
+    }
+    let ids: Vec<str> = []
+    for b in bits { ids.push(c.put(bit_entry(w, b))) }
+    for t in c.ties_for(w, bits) { c.entries[t.0].ties.push(t.1.clone()) }
+
+    // One who wants something, and gets closer to it every time the party looks away.
+    let head = leader(w, bad)
+    let villain = if head is .Some(b) { id_of(bits, ids, b) } else { id_of(bits, ids, .Power(bad)) }
+    let chief = c.called(villain)
+    let plot = c.make(MakeAsk { what: "plot", place: id_of(bits, ids, .Town(start)), keep: [Part { slot: "villain", template: "{who}", text: chief.clone(), refs: [villain.clone()] }], seed: part_seed(ask.seed, 3) })
+    let clock = plot.to_entry()
+    clock.who = villain.clone()
+    let aim = clock.summary.clone()
+    if c.index_of(id_of(bits, ids, .Power(bad))) is .Some(i) { c.entries[i].status = "hostile" }
+    c.put(move clock)
+
+    let cases = scenario.CASES.clone()
+    let twists = scenario.TWISTS.clone()
+    let signs: Vec<str> = []
+    let quests: Vec<str> = []
+    let first: Option<(scenario.Scenario, Staged)> = .None
+    let rng = std.rand.seeded(part_seed(ask.seed, 4))
+    for k in 0..3u64 {
+        let id4: Vec<str> = []
+        for b in crew[k] { id4.push(id_of(bits, ids, b)) }
+        if id4.len() < 4 { continue }
+        let who = Players { patron: id4[0].clone(), victim: id4[1].clone(), culprit: id4[2].clone(), witness: id4[3].clone(), town: id_of(bits, ids, .Town(if k == 2 { next } else { start })) }
+        let hand = c.called(who.culprit)
+        let (s, done) = c.stage(ask, rules, 10 + k, who, cases, twists, k == 0)
+        // Another trouble next time, with something else behind it.
+        cases.retain({ x => x != s.case })
+        twists.retain({ x => x != s.twist })
+        let sign = folk.one_of(mut rng, POINTERS).replace("{villain}", chief).replace("{power}", in_a_sentence(w.powers[bad].name)).replace("{hand}", hand).replace("{place}", in_a_sentence(c.called(done.place)))
+        signs.push(sign)
+        quests.push(s.title.clone())
+        if first is .None { first = .Some((move s, move done)) }
+    }
+    let plan = Entry { kind: "secret", name: clip("What $chief is working toward", 190), summary: aim.clone(), body: "One clue for each of the first three adventures.", status: "hidden", who: villain }
+    plan.set_detail("clues", std.text.join(signs, "\n"))
+    c.put(move plan)
+
+    c.name = clip(w.name, 90)
+    c.party = party_words(ask.levels)
+    let holds = ["A land called ${w.name}, with ${w.towns.len()} towns, ${w.powers.len()} powers and a map", "A villain with a plan: $chief"]
+    let lines: Vec<str> = holds.to_vec()
+    let pitch = w.about.clone()
+    if first is .Some(f) {
+        c.put(run_sheet(f.0, "Session 1: ${f.0.title}", "\n\nAfter tonight: what $chief is working toward has its own page, and its own clock."))
+        lines.push("Session 1, ready to run: ${f.0.title}, in ${w.towns[start].name}")
+        for x in f.1.fights { lines.push("A fight: $x") }
+    }
+    for k in 1..quests.len() { lines.push("Another quest: ${quests[k]}") }
+    lines.push("${c.entries.len()} pages in all, tied to each other")
+    Beginning { title: w.name.clone(), pitch, holds: lines, camp: c }
+}
+
+/// How each adventure points at whoever is behind more than that.
+priv const POINTERS: Vec<str> = [
+    "{hand} was paid for it, in coins that only {power} uses.",
+    "There's a letter at {place}, unsigned, in {villain}'s hand.",
+    "{hand} says a name when it's nearly over, and it's {villain}.",
+    "Somebody from {power} was at {place} the week before, measuring it.",
+    "{villain} sends the party a gift afterward, before anybody has told them.",
+    "{hand} owes {villain} a favor, and this was it.",
+    "On a wall at {place} is a list of names in {villain}'s writing, with {hand} crossed out.",
+    "{power} asks, very politely, what the party found at {place}.",
+]

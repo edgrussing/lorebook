@@ -3,5 +3,5 @@ Package {
     name: "book"
     src: "."
     caps: []
-    deps: [Dep { name: "mentions" }, Dep { name: "recall" }, Dep { name: "folk" }, Dep { name: "atlas" }, Dep { name: "almanac" }, Dep { name: "trove" }, Dep { name: "world" }, Dep { name: "tabletop" }]
+    deps: [Dep { name: "mentions" }, Dep { name: "recall" }, Dep { name: "folk" }, Dep { name: "atlas" }, Dep { name: "almanac" }, Dep { name: "trove" }, Dep { name: "world" }, Dep { name: "scenario" }, Dep { name: "tabletop" }]
 }
