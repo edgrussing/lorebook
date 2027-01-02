@@ -14,8 +14,12 @@ pub fn write_demo() needs { std.sys.Fs } fails { std.sys.IoError } {
     let head = web.Head {
         title: "Lorebook demo",
         description: "Look around a campaign notebook for game masters. Nothing you change is saved.",
+        icons: web.Icons { png32: "${root}icons/32.png", apple: "${root}icons/180.png" },
         styles: ["${root}fonts/fonts.css", "${root}style.css"],
-        more: [web.Head.Tag.script(web.runtime.boot_url("${root}assets"))],
+        more: [
+            web.Head.Tag { kind: "link", attrs: [("rel", "icon"), ("type", "image/png"), ("sizes", "192x192"), ("href", "${root}icons/192.png")] },
+            web.Head.Tag.script(web.runtime.boot_url("${root}assets")),
+        ],
     }
     let program = "${root}page.wasm"
     let html = web.page(head) { v => v.mount(page.demo_app(), src: program, class: "mount") }

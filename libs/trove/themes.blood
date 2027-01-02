@@ -1,0 +1,192 @@
+/// What a magic thing is about. Its name, what it does and what it costs all come from one theme, so that they fit.
+namespace trove
+
+pub struct Theme {
+    /// What follows "Widow's", and what stands by itself.
+    pub backs: Vec<str>,
+    pub names: Vec<str>,
+    pub powers: Vec<str>,
+    pub costs: Vec<str>,
+}
+
+priv fn theme(backs: Vec<str>, names: Vec<str>, powers: Vec<str>, costs: Vec<str>) -> Theme {
+    Theme { backs: backs.clone(), names: names.clone(), powers: powers.clone(), costs: costs.clone() }
+}
+
+pub const THEMES: u64 = 18
+
+pub fn theme_at(n: u64) -> Theme {
+    match n {
+        // Truth and lies
+        0 => theme(["Answer", "Last Word", "Oath", "Testimony"], ["Plain Speaking", "Candor", "The Third Witness"],
+            ["Grows warm when somebody nearby is lying", "Makes the next thing its bearer says be believed", "Repeats what was said in a room, as long as the chairs haven't been moved", "Shows a person as the one who knows them best sees them", "Writes down whatever its bearer is trying not to think about"],
+            ["Its bearer can't tell a lie for the rest of the day", "It corrects its bearer, aloud", "For every lie it finds, its bearer forgets something true"]),
+        // Doors and locks
+        1 => theme(["Key", "Threshold", "Welcome", "Way Out"], ["Ajar", "The Ninth Door", "Latchkey"],
+            ["Opens any door that was locked in anger", "Makes a door in a wall that has somebody crying behind it", "Keeps a closed door closed, whoever is pushing", "Lets its bearer step out of any door they've slept behind", "Knows how many people are on the other side"],
+            ["Something else may use the door before it closes", "No lock will hold for its bearer, not even their own", "Its bearer has to knock, everywhere, and be asked in"]),
+        // Water and drowning
+        2 => theme(["Undertow", "Last Breath", "Anchor", "Tide"], ["Ebb", "Slack Water", "Full Fathom"],
+            ["Lets its bearer breathe under water for as long as they can hold a tune", "Calms a stretch of water as wide as a shout", "Calls up one thing that was lost at sea", "Turns any water to sweet water, or back", "Lets its bearer walk on water that nobody is looking at"],
+            ["Its bearer leaves wet footprints, always", "The sea knows its bearer's name now, and uses it", "Salt tastes of nothing to its bearer, and then sugar does too"]),
+        // The dead
+        3 => theme(["Mourning", "Requiem", "Empty Chair", "Wake"], ["Gallowsong", "Late Company", "Gravewarm"],
+            ["Strikes the dead as if they were living", "Lets its bearer ask a corpse one question, and the corpse ask one back", "Keeps the newly dead from leaving for an hour", "Shows who died in a room, standing where they fell", "Makes the dead mistake its bearer for one of their own"],
+            ["Whoever its bearer last buried begins to visit", "Its bearer casts two shadows, and one of them is waiting", "It gets heavier with each death it sees"]),
+        // Memory and names
+        4 => theme(["Lullaby", "Forgetting", "Keepsake", "Diary"], ["Tip of the Tongue", "Remember Me", "Once"],
+            ["Makes its bearer easy to forget", "Takes one memory from somebody who is willing, and keeps it", "Remembers every face it has been near, and shows them in the dark", "Tells its bearer the true name of whatever it touches", "Gives back something its bearer had forgotten, chosen by it"],
+            ["Its bearer forgets one name each time", "Whoever carries it dreams its last bearer's dreams", "Somebody remembers its bearer from a place they've never been"]),
+        // Fire and light
+        5 => theme(["Ember", "Lantern", "Burning", "Warm Hands"], ["Emberlight", "Tallow", "Daybreak"],
+            ["Burns without being used up, and can be told to go out", "Lights only what is hidden", "Drinks a fire, and gives it back later", "Keeps everyone within reach of its light from freezing", "Sets fire to the last thing its bearer was angry at"],
+            ["Its bearer is always a little too warm, and so is their bed", "Food tastes of ash while it is carried", "Every candle in the room leans toward its bearer"]),
+        // Luck and bargains
+        6 => theme(["Bargain", "Wager", "Lucky Day", "Debt"], ["Second Chance", "Even Money", "The House Share"],
+            ["Turns one failure into a narrow success", "Wins any game, as long as the stake is small", "Lets its bearer trade one wound for another person's", "Makes any deal struck over it binding on both", "Finds whatever its bearer needs in the next pocket they reach into"],
+            ["The luck comes from somebody else in the party", "It keeps accounts, and it sends somebody", "Its bearer can't refuse a fair bet"]),
+        // Roads and home
+        7 => theme(["Road", "Homecoming", "Farewell", "Long Walk"], ["Waymark", "Thornwake", "The Short Way"],
+            ["Shows the way home, whether or not that is wanted", "Points toward whoever last held it", "Makes a day's walk take half of one", "Is always found again within a day of being lost", "Brings its bearer to the nearest friendly fire"],
+            ["It wants to go north", "Its bearer can't sleep twice in the same place", "Someone is always one day behind"]),
+        // Silence and sound
+        8 => theme(["Hush", "Whisper", "Final Note", "Bell"], ["Hush", "Unsung", "Quiet, Please"],
+            ["Lets its bearer walk without a sound, but only backward", "Holds one spoken sentence and repeats it when asked", "Silences a room, except for its bearer", "Carries a whisper to anyone its bearer can see", "Rings by itself an hour before something goes wrong"],
+            ["It whispers, and it is usually right", "Its bearer's own voice comes out a little late", "It hums at funerals, and can't be stopped"]),
+        // Beasts
+        9 => theme(["Hound", "Tooth", "Leash", "Hunt"], ["Good Dog", "Nettle", "Hackles"],
+            ["Calls one animal a night, and doesn't choose which", "Lets its bearer see through the eyes of any bird that looks at them", "Makes any beast hesitate, once", "Gives its bearer the nose of a hound", "Lets its bearer apologize to an animal, and be understood"],
+            ["Dogs won't come near whoever carries it", "Its bearer hunts in their sleep, and wakes up elsewhere", "It has to be fed, and it's particular"]),
+        // Time
+        10 => theme(["Patience", "Tomorrow", "Spare Hour", "Inheritance"], ["A Minute Ago", "Later", "The Long Noon"],
+            ["Gives back the last six seconds", "Shows a place as it will be in a year", "Stops for its bearer alone, for the length of one breath", "Makes a thing as old or as new as its bearer wishes, until morning", "Lights up at midnight, wherever midnight is"],
+            ["Every use takes a day from the end", "Its bearer is always a little early, and it's always a little too soon", "One morning in ten happens twice, and only its bearer knows"]),
+        // Blood and wounds
+        11 => theme(["Mercy", "Scar", "Red Thread", "Heart"], ["Tourniquet", "Kind Cut", "Stitch"],
+            ["Takes a wound meant for somebody else", "Closes any cut it made itself", "Shows where a body has been hurt before", "Lets its bearer go on for an hour after they should have fallen", "Cuts out a poison, a fever or a splinter with equal ease"],
+            ["Every wound it heals turns up on somebody in the next town", "It must draw a drop of its bearer's blood each dawn", "Its bearer's old scars open when they're ashamed"]),
+        // Weather
+        12 => theme(["Storm", "Thaw", "Gray Day", "Umbrella"], ["Coldharbor", "Squall", "Fair Weather"],
+            ["Calls a fog that its bearer can see through", "Draws lightning away from everyone else", "Turns the wind to wherever its bearer is facing", "Brings one warm day, in any season", "Keeps the rain off, and off everyone its bearer likes"],
+            ["It rains on its bearer's birthday, hard, wherever they are", "The weather follows its bearer's mood, and everybody can tell", "Somewhere else goes without"]),
+        // Shadow and being seen
+        13 => theme(["Shadow", "Disguise", "Mask", "Blind Eye"], ["Nobody in Particular", "Dusk", "The Other Face"],
+            ["Lets its bearer pass for anyone whose hat they're wearing", "Sends its bearer's shadow ahead to look", "Hides one thing in plain sight until somebody asks for it", "Makes its bearer look like somebody who belongs there", "Shows who is watching"],
+            ["Mirrors are slow to agree about its bearer", "Its bearer's shadow has begun to take evenings off", "Somebody out there is wearing its bearer's face"]),
+        // Oaths and chains
+        14 => theme(["Promise", "Chain", "Loyalty", "Word"], ["Bound", "The Long Leash", "Till Then"],
+            ["Cuts ropes, knots and promises alike", "Holds anybody who has broken their word", "Ties two people together, so that each knows if the other is hurt", "Lets its bearer call in one favor from a stranger", "Can't be taken from its bearer by force"],
+            ["It can't be given away, only stolen", "Its bearer has to keep every promise, including the jokes", "It remembers an oath that somebody swore on it, and wants it kept"]),
+        // War
+        15 => theme(["Argument", "Courage", "Last Stand", "Apology"], ["Hold the Bridge", "Firstcomer", "The Peace"],
+            ["Never rusts, breaks or burns", "Always strikes first, whoever draws first", "Makes its bearer seem like ten, from a distance", "Turns aside one blow a day, without being asked", "Lets its bearer end a fight by putting it down, if the others do too"],
+            ["It hates to be put away clean", "Its bearer can't leave a fight that they started", "It knows one old war, and thinks this is it"]),
+        // Green things
+        16 => theme(["Garden", "Root", "Harvest", "Thorn"], ["Underwood", "Briar", "Windfall"],
+            ["Makes anything planted near it grow by morning", "Lets its bearer ask a tree what it has seen", "Grows a bridge, a ladder or a cage out of one living branch", "Keeps food fresh for as long as somebody hungry is looking at it", "Turns a footprint into a patch of flowers, or the other way around"],
+            ["Moss grows on whoever holds still", "It has to be watered, and it sulks", "Something its bearer ate has taken root"]),
+        // Dreams
+        _ => theme(["Dream", "Pillow", "Sleepless Night", "Moon"], ["Moonmilk", "The Waking Hour", "Lie Still"],
+            ["Puts anybody to sleep who is already tired of arguing", "Lets its bearer visit one person's dream, and be remembered", "Brings one small thing back from a dream, until it's noticed", "Keeps watch while its bearer sleeps, and wakes them in time", "Shows its bearer a place they've never been, with their eyes closed"],
+            ["Its bearer no longer dreams, and something else has the room", "Its bearer talks in their sleep, and answers questions", "Everyone under the same roof has the same nightmare"]),
+    }
+}
+
+/// When it works. Each can follow any power.
+pub const LIMITS: Vec<str> = [
+    "Only after dark", "Only for somebody who asks politely", "Once a day, and it chooses when to count from", "Only while it's held in the left hand", "Three times, and two of them are gone",
+    "Only when nobody is watching", "As long as its bearer hasn't eaten", "Once between one new moon and the next", "Only if its bearer says what they're afraid of", "Only for somebody who didn't pay for it",
+    "Whenever its bearer says its name, and it's a hard name to say", "Only within sight of running water", "Every time, but it takes an hour to wake", "Only for somebody who has lost a fight that day", "Once for each person who ever carries it",
+    "Only on holy ground, of any faith", "Only when it's the last thing left to try", "Twice a day, and never for the same reason", "Only if somebody else tells its bearer to do it", "Whenever it likes, which is most of the time",
+    "Only while its bearer holds their breath", "Only when it's cold enough to see that breath", "For anyone but the one who made it", "Only with one drop of something red", "As often as its bearer dares",
+]
+
+/// The theme that one of these lines comes from.
+pub fn theme_of(lines: Vec<str>) -> Option<u64> {
+    for n in 0..THEMES {
+        let t = theme_at(n)
+        for x in lines {
+            for p in t.powers { if x.starts_with(p) { return .Some(n) } }
+            for p in t.costs { if x == p { return .Some(n) } }
+            for p in t.names { if x == p { return .Some(n) } }
+            for p in t.backs { if x.ends_with(" $p") && x.len() < 40 { return .Some(n) } }
+        }
+    }
+    .None
+}
+
+pub fn power(mut rng: std.rand.Rng, theme: u64) -> str {
+    let does = one(mut rng, theme_at(theme).powers)
+    let when = one(mut rng, LIMITS)
+    // Some things simply are so, and some things have no catch.
+    let always = does.starts_with("Never") || does.starts_with("Is ") || does.starts_with("Always") || does.starts_with("Can't")
+    if always || rng.below(8) == 0 { does } else { "$does. $when" }
+}
+
+pub fn cost(mut rng: std.rand.Rng, theme: u64) -> str {
+    if rng.below(12) == 0 { return one(mut rng, ["It hasn't any cost, which worries everyone who knows", "Nobody has found out yet", "Somebody always comes looking for it"]) }
+    one(mut rng, theme_at(theme).costs)
+}
+
+pub fn themed_name(mut rng: std.rand.Rng, theme: u64) -> str {
+    let t = theme_at(theme)
+    if rng.below(5) == 0 { return one(mut rng, t.names) }
+    let back = one(mut rng, t.backs)
+    if rng.below(8) == 0 { return "The $back" }
+    "${one(mut rng, WHOSE)} $back"
+}
+
+priv const WHOSE: Vec<str> = [
+    "Widow's", "Orphan's", "King's", "Liar's", "Hangman's", "Saint's", "Thief's", "Winter's", "Mother's", "Traitor's", "Drowned Man's", "Nobody's", "Ferryman's", "Younger Son's", "Miller's", "Deserter's",
+    "Bride's", "Heretic's", "Gravedigger's", "Beggar's", "Queen's", "Stranger's", "Smuggler's", "Last Abbot's", "Giant's", "Fool's", "Neighbor's", "Executioner's", "Twin's", "Old Soldier's",
+]
+
+// ── Places to sit down ───────────────────────────────────────────────────────
+
+priv const SHAPES: Vec<str> = [
+    "One long table, and everybody sits at it", "Half under ground, warm, and always full", "Built around a tree that is still growing", "Spotless, quiet, and a little too polite", "A ship turned upside down",
+    "So crooked that the soup slides", "Two rooms that don't speak to each other", "An old chapel, with the pews still in", "Three floors, and the stairs are the best seats", "A barn that got ideas",
+    "Somebody's front room, and the somebody is still in it", "A guardhouse, until the guards gave up", "Open on one side, with a view of the gallows", "Low, smoky and proud of it", "Much bigger inside than anyone can explain",
+    "A mill, with the wheel still turning under the floor", "A cellar with a cellar", "Long, narrow, and lit from one end",
+]
+priv const TOUCHES: Vec<str> = [
+    "Every chair is different and every one has a story", "The fire is never allowed to go out", "Masks on every wall, and one empty hook", "A bell rings at the bar, and nobody looks up", "There's a stuffed bear that regulars greet by name",
+    "The floor is swept toward one particular corner", "Weapons are left in a barrel by the door, and it's a very full barrel", "Somebody has carved a tally into the door frame, in hundreds", "The cat decides who may stay", "One table is always laid for somebody who hasn't come yet",
+    "All the songs are about the same woman", "The windows are painted on", "It's against the rules to ask anybody's trade", "The shutters are on the inside", "Every candle is a different color, and that means something",
+    "A portrait behind the bar has been turned to the wall", "Names are written on the ceiling, and some are crossed out", "The clock is an hour wrong, and everybody knows which way", "Children run it until sunset", "No two cups match, and regulars own theirs",
+]
+pub fn room(mut rng: std.rand.Rng) -> str { "${one(mut rng, SHAPES)}. ${one(mut rng, TOUCHES)}" }
+
+priv const DISHES: Vec<str> = [
+    "Eel pie", "Onion soup", "A black beer", "A stew that has been going for eleven years", "Cider pressed from a single tree", "Fried bread and salt", "Honey cakes", "A green spirit", "Pickled eggs", "Smoked trout",
+    "Goose, on feast days", "Barley wine", "Blood sausage with apples", "A cheese with a name", "Mutton and plums", "Mushrooms on toast", "Tea that could float a nail", "Dumplings the size of a fist",
+]
+priv const TWISTS: Vec<str> = [
+    "whatever else you ask for", "free to anyone with a new song", "which the owner won't name or explain", "only on rainy days", "and it is wonderful", "best not ordered twice", "served in silence, because of a bet", "and a story about it that gets longer each year",
+    "which the cook cries into, and no one says anything", "better than anything at court", "half price if you eat it standing", "and everyone watches you take the first bite", "from a recipe that two families are fighting over", "a little different on the day before something happens", "and the dog gets the rest", "if you can find the cook",
+]
+pub fn special(mut rng: std.rand.Rng) -> str { "${one(mut rng, DISHES)}, ${one(mut rng, TWISTS)}" }
+
+// ── Treasure ─────────────────────────────────────────────────────────────────
+
+priv const WARES: Vec<str> = [
+    "A roll of sea-green silk", "Six silver spoons from six different houses", "A painting of a house that burned down", "A cask of very good brandy", "A chess set missing one queen", "Saffron, in a jar marked as rat poison", "A wedding dress with money in the hem",
+    "A pair of opera glasses", "Uncut garnets in a tobacco tin", "A carved walrus tusk that tells a story if turned", "Ten yards of bell rope", "The deed to a mill", "A bundle of love letters", "A box of wax seals from noble families", "A surgeon's tools in a velvet roll",
+    "Two barrels of pepper", "A bear skin with the head on", "A sealed will", "A case of blue glass bottles", "An altar cloth sewn with pearls", "A crate of fireworks", "A set of false keys on a ring",
+]
+priv const STATES: Vec<str> = [
+    "water stained at one end", "worth twice as much to one person in the next town", "with a name scratched off", "still warm", "and a receipt that says it was paid for", "badly hidden inside something better", "with one piece missing, and the gap is fresh",
+    "wrapped in last week's notices", "which somebody has tried to burn", "with teeth marks", "and a note that says sorry", "stolen at least three times", "too heavy for its size", "in perfect order, which is what's odd about it", "meant as a gift, by the ribbon", "and it's a very good copy",
+]
+pub fn goods(mut rng: std.rand.Rng) -> str { "${one(mut rng, WARES)}, ${one(mut rng, STATES)}" }
+
+priv const ODDITIES: Vec<str> = [
+    "A jar with a storm in it", "A coin that always lands on its edge", "A key that is warm", "A child's drawing of the party, years old", "A letter addressed to one of the characters", "A compass that points at people", "A glove that holds hands", "A candle that burns without getting shorter",
+    "A tooth the size of a fist", "A map of a city that isn't there yet", "A music box that plays the last thing it heard", "A mirror that is a second late", "A die with a seventh side", "A bottle that refills with somebody's tears", "A book whose last page is always today", "A feather that falls upward",
+    "A pair of spectacles that only show doors", "A snow globe where the lights go on at dusk", "A ring of keys that hums near one of the characters", "A dried flower that turns to face the speaker", "A shoe that fits everybody, and only one of it", "An hourglass that runs sideways", "A doll that is never in the position it was left in", "A whistle that only the dead turn around for",
+]
+priv const TAGS: Vec<str> = [
+    "It came with instructions, and they've been eaten by mice", "Somebody has tied a label to it: “not this one”", "There's a shape in the dust where a second one was", "It's listed in the town's records as destroyed", "It was at the very bottom, under everything", "A spider has built around it, and left a gap",
+    "Whoever packed it wore gloves", "It's the only thing here without dust on it", "It has a price on it, in a coin nobody knows", "It seems pleased to be found", "One of the characters has dreamed about it", "The last owner's initials are those of somebody the party knows",
+]
+pub fn curio(mut rng: std.rand.Rng) -> str { "${one(mut rng, ODDITIES)}. ${one(mut rng, TAGS)}" }

@@ -1,0 +1,27 @@
+namespace trove
+
+test "what a thing does and what it costs come from one theme, and every line has one theme only" {
+    for n in 0..THEMES {
+        let t = theme_at(n)
+        assert !t.backs.is_empty() && !t.names.is_empty() && t.powers.len() >= 4 && t.costs.len() >= 3
+        for p in t.powers { assert theme_of(["$p. Only at sea"]) == .Some(n) }
+        for p in t.costs { assert theme_of([p.clone()]) == .Some(n) }
+        for p in t.backs { assert theme_of(["Widow's $p"]) == .Some(n) }
+    }
+    assert theme_of(["Something the game master wrote"]) == .None
+}
+
+test "two hundred rolls hold many different powers, rooms and dishes" {
+    let rng = std.rand.seeded(7)
+    let powers: Map<str, bool> = Map.new<str, bool>()
+    let rooms: Map<str, bool> = Map.new<str, bool>()
+    let plates: Map<str, bool> = Map.new<str, bool>()
+    for _ in 0..200 {
+        powers.insert(power(mut rng, rng.below(THEMES)), true)
+        rooms.insert(room(mut rng), true)
+        plates.insert(special(mut rng), true)
+    }
+    assert powers.len() > 150
+    assert rooms.len() > 120
+    assert plates.len() > 120
+}

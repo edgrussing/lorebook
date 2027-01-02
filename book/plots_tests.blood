@@ -1,0 +1,49 @@
+namespace book
+
+test "every step of a plot belongs to one scheme only, and can be told with nobody else in the notes" {
+    for n in 0..SCHEMES {
+        let x = scheme_at(n)
+        assert x.aims.len() >= 3 && x.flaws.len() >= 3 && x.steps.len() == 5
+        for a in x.aims { assert scheme_of([Part { slot: "aim", text: a.clone(), template: a.clone() }]) == .Some(n) }
+        for i in 0..5u64 {
+            let alone = Fill { who: "Mara", place: "" }
+            assert x.steps[i].any({ l => alone.can(l) })
+            for l in x.steps[i] { assert scheme_of([Part { slot: "step${i + 1}", text: l.clone(), template: l.clone() }]) == .Some(n) }
+        }
+    }
+}
+
+test "holding one line of a plot keeps the kind of plot it is" {
+    let c = town()
+    for seed in 0..30u64 {
+        let first = c.make(MakeAsk { what: "plot", seed })
+        let .Some(held) = first.parts.find({ p => p.slot == "step2" }) else { assert false; return }
+        let next = c.make(MakeAsk { what: "plot", seed: seed + 500, keep: [held.clone()] })
+        assert scheme_of(next.parts) == scheme_of([held.clone()])
+        for p in next.parts { if p.slot.starts_with("step") || p.slot == "aim" { assert scheme_of([p.clone()]) == scheme_of([held.clone()]) } }
+    }
+}
+
+test "holding what a thing does keeps its name and its price fitting" {
+    let c = town()
+    for seed in 0..30u64 {
+        let first = c.make(MakeAsk { what: "item", seed })
+        let .Some(held) = first.parts.find({ p => p.slot == "power" }) else { assert false; return }
+        let next = c.make(MakeAsk { what: "item", seed: seed + 900, keep: [held.clone()] })
+        let .Some(name) = next.parts.find({ p => p.slot == "name" }) else { assert false; return }
+        if !name.text.starts_with("The ") { assert trove.theme_of([name.text.clone()]) == trove.theme_of([held.text.clone()]) }
+    }
+}
+
+test "a rumor is saved under what is said, without who says so" {
+    let m = town().make(MakeAsk { what: "rumor", seed: 3 })
+    for p in PROOFS { assert !m.name.ends_with(p) }
+    assert m.parts[0].text.starts_with(m.name[7..m.name.len() - 1])
+}
+
+test "a hundred rumors are nearly all different" {
+    let c = town()
+    let seen: Map<str, bool> = Map.new<str, bool>()
+    for seed in 0..100u64 { let m = c.make(MakeAsk { what: "rumor", seed }); seen.insert(m.parts[0].template.clone(), true) }
+    assert seen.len() > 85
+}

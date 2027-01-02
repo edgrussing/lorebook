@@ -23,102 +23,6 @@ pub struct Made {
     pub parts: Vec<Part>,
 }
 
-priv const ORIGINS: Vec<str> = [
-    "Made in {elsewhere} by a smith who never made another.",
-    "{other} once owned it, and says it was stolen. It was not.",
-    "It was there for “{event}”. Nobody noticed until afterward.",
-    "{faction} had it made, paid for it, and never came to collect it.",
-    "It was lost in “{event}”, and somebody has been looking for it since.",
-    "Three people in {place} claim to have inherited it.",
-    "{other} gave it away in a hurry, the same night as “{event}”.",
-    "Taken from {elsewhere} in a coffin with nobody in it.",
-    "It has been buried twice, and dug up three times.",
-]
-
-priv const WANTED: Vec<str> = [
-    "{other} would give almost anything to have it back.",
-    "{faction} has offered a price for it, and a worse one for whoever keeps it.",
-    "It is the answer to “{thread}”, for anyone who looks closely.",
-    "{other} recognizes it at once, and lies about that.",
-    "{faction} believes it was destroyed. They would rather not be corrected.",
-    "It belongs in {elsewhere}, and things will go badly there until it is returned.",
-    "Nobody is looking for it yet.",
-]
-
-priv const HIDDEN: Vec<str> = [
-    "Under the floor at {place}, in a box with {other}'s name on it.",
-    "In plain sight at {place}. Everybody thinks it's worthless.",
-    "{other} is sitting on it, and knows.",
-    "Sewn into a coat that somebody left at {place}.",
-    "Behind a wall at {place} that is newer than the others.",
-    "In a boat or a cart that belongs to {faction}, between deliveries.",
-    "Down the well at {place}, on a rope that is still wet.",
-]
-
-priv const STRINGS: Vec<str> = [
-    "It was {faction}'s payroll. They count it on the first of the month.",
-    "{other} hid it, and comes back to look at it.",
-    "It was collected for whoever could explain “{thread}”.",
-    "It went missing during “{event}”, and somebody else was blamed.",
-    "One of the pieces belongs to {other}, who will recognize it.",
-    "Taking it is easy. Selling it anywhere near {place} is not.",
-]
-
-priv const GOSSIP: Vec<str> = [
-    "{other} drinks here alone, and pays for two.",
-    "No one here talks about “{event}” before dark.",
-    "The back room is rented to {faction}, and nobody sees them use the front door.",
-    "There is a bet on the wall about “{thread}”.",
-    "The cook came from {elsewhere}, and won't say why.",
-    "Whoever mentions {other} gets a free drink, or is shown the door. It depends on the night.",
-    "The owner has a second set of books.",
-]
-
-priv const TALK: Vec<str> = [
-    "{other} was never in {elsewhere} at all.",
-    "{other} has been dead for a year. That's somebody else.",
-    "Nobody who takes work from {faction} comes home.",
-    "There's a second way into {place}, and {other} knows it.",
-    "“{event}” was no accident. Someone was paid.",
-    "Somebody saw a light in {elsewhere} last night, and it was moving.",
-    "There is no money left in the coffers of {faction}.",
-    "{other} is buying up everything that has to do with “{event}”.",
-    "If you ask about “{thread}”, people stop talking to you.",
-    "{other} and {faction} have made a deal.",
-    "The water at {place} is safe to drink again. It never was before.",
-]
-
-priv const TRUTHS: Vec<str> = [
-    "True, every word.",
-    "True, but it happened to somebody else.",
-    "False. {other} started it.",
-    "False, and it is {faction} paying to keep it going.",
-    "Half of it. The part that sounds impossible is the true part.",
-    "It wasn't true yesterday. Hearing it gave somebody the idea.",
-    "False, but acting on it leads to something real about “{thread}”.",
-    "Nobody knows, not even whoever started it.",
-]
-
-priv const TELLERS: Vec<str> = [
-    "{other} tells it to anyone who will listen.",
-    "A child at {place}, for a coin.",
-    "Written on a wall at {place}, and painted over twice.",
-    "{other} lets it slip, and then asks the party to forget it.",
-    "Two people from {faction}, talking too loudly.",
-    "A drunk at {place}, who denies it in the morning.",
-]
-
-/// Steps of a plot, early ones first. One is taken from each row.
-priv fn plot_steps() -> Vec<Vec<str>> {
-    [
-        ["{who} starts asking questions about {other}", "Money changes hands at {place}", "Somebody who knew too much leaves {place} in the night", "{who} makes {other} an offer"],
-        ["{other} changes sides, and tells nobody", "The one record of “{event}” disappears", "Strangers are seen at {place}, always in pairs", "Something {who} did is blamed on {faction}"],
-        ["{place} is closed to everyone, for its own safety", "{other} goes missing", "A fire at {place} destroys the only proof", "People start to leave {elsewhere}"],
-        ["{who} no longer bothers to hide it", "Somebody breaks {faction}, or buys them", "{place} belongs to {who} in all but name", "“{thread}” is answered in public, with a lie"],
-        ["{who} has what they came for, and {place} pays for it", "Nobody is left who can say no to {who}", "{place} will not be the same again", "The party is blamed for all of it"],
-    ]
-}
-
 /// A line that is filled from the campaign, with the entries it names.
 priv fn drawn(mut rng: std.rand.Rng, ask: MakeAsk, slot: str, options: Vec<str>, f: Fill, refs: Vec<(str, u64)>, c: Campaign, near: Relevance) -> Part {
     let phrase = choose_phrase(mut rng, kept(ask.keep, slot), options, f)
@@ -211,25 +115,32 @@ pub fn Campaign.make(c: Campaign, ask: MakeAsk) -> Made {
     let name = ""
     match ask.what {
         "item" => {
-            let called = plain(mut rng, ask, "name", trove.item_name(mut rng))
+            let held: Vec<str> = []
+            for p in ask.keep { held.push(p.text.clone()) }
+            let fresh = rng.below(trove.THEMES)
+            let theme = trove.theme_of(held) ?? fresh
+            let called = plain(mut rng, ask, "name", trove.themed_name(mut rng, theme))
             name = called.text.clone()
             let sort = if trove.SORTS.contains(ask.sort) { ask.sort.clone() } else { folk.one_of(mut rng, trove.SORTS) }
             parts.push(called)
             parts.push(plain(mut rng, ask, "thing", trove.thing(mut rng, sort)))
-            parts.push(plain(mut rng, ask, "power", folk.one_of(mut rng, trove.POWERS)))
-            parts.push(plain(mut rng, ask, "price", folk.one_of(mut rng, trove.COSTS)))
-            parts.push(drawn(mut rng, ask, "origin", ORIGINS, f, refs, c, near))
-            parts.push(drawn(mut rng, ask, "wanted", WANTED, f, refs, c, near))
+            parts.push(plain(mut rng, ask, "power", trove.power(mut rng, theme)))
+            parts.push(plain(mut rng, ask, "price", trove.cost(mut rng, theme)))
+            parts.push(drawn(mut rng, ask, "origin", both(MADE, PASSED), f, refs, c, near))
+            parts.push(drawn(mut rng, ask, "wanted", both(SEEKERS, SEEKING), f, refs, c, near))
             if spot is .Some(h) { parts.push(h.clone()) }
         },
         "treasure" => {
             name = if f.place.is_empty() { "A hidden hoard" } else { "The hoard at ${in_the_middle(f.place)}" }
             parts.push(plain(mut rng, ask, "coins", trove.coins(mut rng)))
-            parts.push(plain(mut rng, ask, "goods", folk.one_of(mut rng, trove.GOODS)))
-            parts.push(plain(mut rng, ask, "curio", folk.one_of(mut rng, trove.CURIOS)))
-            parts.push(plain(mut rng, ask, "prize", "${trove.item_name(mut rng)}. ${trove.thing(mut rng, folk.one_of(mut rng, trove.SORTS))}. ${folk.one_of(mut rng, trove.POWERS)}"))
-            parts.push(drawn(mut rng, ask, "hidden", HIDDEN, f, refs, c, near))
-            parts.push(drawn(mut rng, ask, "strings", STRINGS, f, refs, c, near))
+            parts.push(plain(mut rng, ask, "goods", trove.goods(mut rng)))
+            parts.push(plain(mut rng, ask, "curio", trove.curio(mut rng)))
+            let theme = rng.below(trove.THEMES)
+            let sort = folk.one_of(mut rng, trove.SORTS)
+            let best = "${trove.themed_name(mut rng, theme)}. ${trove.thing(mut rng, sort)}. ${trove.power(mut rng, theme)}"
+            parts.push(plain(mut rng, ask, "prize", best))
+            parts.push(drawn(mut rng, ask, "hidden", both(SPOTS, GUARDS), f, refs, c, near))
+            parts.push(drawn(mut rng, ask, "strings", CATCHES, f, refs, c, near))
             if spot is .Some(h) { parts.push(h.clone()) }
         },
         "tavern" => {
@@ -237,18 +148,23 @@ pub fn Campaign.make(c: Campaign, ask: MakeAsk) -> Made {
             name = called.text.clone()
             parts.push(called)
             let style = folk.one_of(mut rng, folk.STYLES)
-            parts.push(plain(mut rng, ask, "keeper", "${folk.full_name(mut rng, style)}. ${folk.one_of(mut rng, folk.LOOKS)}, and ${folk.one_of(mut rng, folk.MANNERS)}"))
-            parts.push(plain(mut rng, ask, "room", folk.one_of(mut rng, trove.ROOMS)))
-            parts.push(plain(mut rng, ask, "special", folk.one_of(mut rng, trove.SPECIALS)))
-            parts.push(drawn(mut rng, ask, "gossip", GOSSIP, f, refs, c, near))
+            let age = 1 + rng.below(4)
+            let keeper = "${folk.full_name(mut rng, style)}. ${folk.face(mut rng, age)} ${folk.habit(mut rng)}"
+            parts.push(plain(mut rng, ask, "keeper", keeper))
+            parts.push(plain(mut rng, ask, "room", trove.room(mut rng)))
+            parts.push(plain(mut rng, ask, "special", trove.special(mut rng)))
+            parts.push(drawn(mut rng, ask, "gossip", both(REGULARS, TONIGHT), f, refs, c, near))
             if spot is .Some(h) { parts.push(Part { slot: "near", ..h.clone() }) }
         },
         "rumor" => {
-            let said = drawn(mut rng, ask, "rumor", TALK, f, refs, c, near)
-            name = "Rumor: ${clip(said.text, 150)}"
+            let said = drawn(mut rng, ask, "rumor", both(CLAIMS, PROOFS), f, refs, c, near)
+            // What is said, without why anybody would believe it.
+            let claim = said.text.clone()
+            for p in PROOFS { if claim.ends_with(" $p") { claim = claim[0..claim.len() - p.len() - 1].clone(); break } }
+            name = "Rumor: ${clip(claim, 150)}"
             parts.push(said)
-            parts.push(drawn(mut rng, ask, "truth", TRUTHS, f, refs, c, near))
-            parts.push(drawn(mut rng, ask, "teller", TELLERS, f, refs, c, near))
+            parts.push(drawn(mut rng, ask, "truth", both(VERDICTS, OUTCOMES), f, refs, c, near))
+            parts.push(drawn(mut rng, ask, "teller", MOUTHS, f, refs, c, near))
         },
         _ => {
             if f.who.is_empty() { f.who = folk.full_name(mut rng, folk.one_of(mut rng, folk.STYLES)) }
@@ -257,13 +173,15 @@ pub fn Campaign.make(c: Campaign, ask: MakeAsk) -> Made {
             for r in refs { if r.0 == "{who}" && c.entries[r.1].name == f.who { villain.refs = [c.entries[r.1].id.clone()]; villain.why = why_line(c, near, r.1, place) } }
             name = "What ${in_the_middle(f.who)} wants"
             parts.push(villain)
-            parts.push(plain(mut rng, ask, "aim", folk.one_of(mut rng, trove.HEADS)))
-            let rows = plot_steps()
+            let any = rng.below(SCHEMES)
+            let plot = scheme_at(scheme_of(ask.keep) ?? any)
+            parts.push(drawn(mut rng, ask, "aim", plot.aims, f, refs, c, near))
+            let rows = plot.steps
             for n in 0..rows.len() {
                 let slot = "step${n + 1}"
                 parts.push(drawn(mut rng, ask, slot, rows[n], f, refs, c, near))
             }
-            parts.push(plain(mut rng, ask, "flaw", folk.one_of(mut rng, trove.FLAWS)))
+            parts.push(plain(mut rng, ask, "flaw", folk.one_of(mut rng, plot.flaws)))
         },
     }
     Made { what: ask.what.clone(), name, parts }

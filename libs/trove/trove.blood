@@ -33,7 +33,7 @@ priv fn bases(sort: str) -> Vec<str> {
 pub fn thing(mut rng: std.rand.Rng, sort: str) -> str {
     let base = one(mut rng, bases(sort))
     let an = if "aeiou".contains(base[0..1]) || base == "hourglass" { "An" } else { "A" }
-    "$an $base ${one(mut rng, ["of black glass", "of silver gone dark", "of driftwood and wire", "carved from one bone", "of blue iron", "bound in red thread", "of green copper", "older than the kingdom", "mended with gold", "of plain steel, far too light", "wrapped in a sailor's letter", "covered in tiny handwriting"])}"
+    "$an $base ${one(mut rng, ["of black glass", "of silver gone dark", "of driftwood and wire", "carved from one bone", "of blue iron", "bound in red thread", "of green copper", "older than the kingdom", "mended with gold", "of plain steel, far too light", "wrapped in a sailor's letter", "covered in tiny handwriting", "with a crack that never spreads", "of amber, with something in it", "painted over in a hurry", "of wood that still smells of rain", "with somebody's initials filed off", "of white stone that is always cold", "sized for a giant's child", "with a notch for every owner", "of brass, polished by one thumb", "made to look cheaper than it is"])}"
 }
 
 /// What people call it: "Widow's Answer".
@@ -47,58 +47,8 @@ pub fn item_name(mut rng: std.rand.Rng) -> str {
     }
 }
 
-pub const POWERS: Vec<str> = [
-    "Grows warm when somebody nearby is lying", "Cuts ropes, knots and promises alike", "Is always found again within a day of being lost",
-    "Lets its bearer walk without a sound, but only backward", "Remembers every face it has been near, and shows them in the dark", "Never rusts, breaks or burns",
-    "Opens any door that was locked in anger", "Lets its bearer breathe under water for as long as they can hold a tune", "Points toward whoever last held it",
-    "Strikes the dead as if they were living", "Makes its bearer easy to forget", "Calls one animal a night, and doesn't choose which",
-    "Holds one spoken sentence and repeats it when asked", "Lights up at midnight, wherever midnight is", "Takes a wound meant for somebody else",
-    "Shows the way home, whether or not that is wanted",
-]
-
-pub const COSTS: Vec<str> = [
-    "Its bearer forgets one name each time", "It can't be given away, only stolen", "It whispers, and it is usually right",
-    "Dogs won't come near whoever carries it", "It wants to go north", "Whoever carries it dreams its last bearer's dreams",
-    "It works once for everybody, and then it asks for something", "It gets heavier with each death it sees", "Food tastes of ash while it is worn",
-    "Somebody always comes looking for it", "It must never touch the ground", "It hasn't any cost, which worries everyone who knows",
-]
-
 pub fn coins(mut rng: std.rand.Rng) -> str {
     let n = one(mut rng, ["40", "75", "120", "200", "340", "600", "900"])
     "$n ${one(mut rng, ["silver coins in a child's sock", "gold coins with the face scratched off", "copper coins sewn into a coat", "silver coins, half of them fake", "gold coins stamped next year", "coins from six countries, sorted by smell", "silver coins under a false floor"])}"
 }
 
-pub const GOODS: Vec<str> = [
-    "A roll of sea-green silk, water stained at one end", "Six silver spoons from six different houses", "A painting of a house that burned down",
-    "A cask of very good brandy", "A chess set missing one queen", "Saffron, in a jar marked as rat poison", "A wedding dress with money in the hem",
-    "A pair of opera glasses with one cracked lens", "Uncut garnets in a tobacco tin", "A carved walrus tusk that tells a story if turned",
-    "Ten yards of bell rope", "The deed to a mill", "A bundle of love letters that somebody would pay for", "A box of wax seals from noble families",
-]
-
-pub const CURIOS: Vec<str> = [
-    "A jar with a storm in it", "A coin that always lands on its edge", "A key that is warm", "A child's drawing of the party, years old",
-    "A letter addressed to one of the characters", "A compass that points at people", "A glove that holds hands", "A candle that burns without getting shorter",
-    "A tooth the size of a fist", "A map of a city that isn't there yet", "A music box that plays the last thing it heard", "A mirror that is a second late",
-]
-
-pub const ROOMS: Vec<str> = [
-    "One long table, and everybody sits at it", "Half under ground, warm, and always full", "Built around a tree that is still growing",
-    "Spotless, quiet, and a little too polite", "A ship turned upside down", "Every chair is different and every one has a story",
-    "The fire is never allowed to go out", "Masks on every wall, and one empty hook", "So crooked that the soup slides", "Two rooms that don't speak to each other",
-]
-
-pub const SPECIALS: Vec<str> = [
-    "Eel pie, whatever else you ask for", "A black beer that tastes of smoke and plums", "Onion soup, free to anyone with a new song", "A green spirit that the owner won't name",
-    "Honey cakes, only on rainy days", "A stew that has been going for eleven years", "Cider pressed from a single tree", "Fried bread with salt and nothing else, and it is wonderful",
-]
-
-pub const HEADS: Vec<str> = [
-    "Wants to be forgiven by somebody who is dead", "Believes that the town must be saved from itself", "Was promised something, and is done waiting",
-    "Is dying, and has found a way around it", "Wants one family to feel what theirs felt", "Serves something that hasn't woken up yet",
-    "Is sure that they are the hero", "Wants to buy the whole town, quietly", "Is covering up an older crime", "Wants to be stopped, and can't say so",
-]
-
-pub const FLAWS: Vec<str> = [
-    "Can't resist explaining", "Keeps a diary, and somebody has read it", "Trusts one person too much", "Will not harm a child",
-    "Needs a bell, a boat and a clear night, all at once", "Is terrified of being laughed at", "Has never once checked the cellar", "Always pays their debts, even to enemies",
-]

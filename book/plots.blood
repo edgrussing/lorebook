@@ -1,0 +1,131 @@
+/// Villain plots. Each is a scheme of one kind, and its steps belong to that kind, so that they lead somewhere.
+namespace book
+
+priv struct Scheme {
+    aims: Vec<str>,
+    /// What happens if nobody stops it: five rows, early ones first. One line is taken from each. Every row has a line
+    /// that needs nobody but {who}.
+    steps: Vec<Vec<str>>,
+    flaws: Vec<str>,
+}
+
+priv fn scheme(aims: Vec<str>, one: Vec<str>, two: Vec<str>, three: Vec<str>, four: Vec<str>, five: Vec<str>, flaws: Vec<str>) -> Scheme {
+    Scheme { aims: aims.clone(), steps: [one.clone(), two.clone(), three.clone(), four.clone(), five.clone()], flaws: flaws.clone() }
+}
+
+priv const SCHEMES: u64 = 12
+
+priv fn scheme_at(n: u64) -> Scheme {
+    match n {
+        // Taking a seat
+        0 => scheme(["Wants to run the place, and to have been asked", "Believes that the town must be saved from itself", "Was passed over once, and has kept the list"],
+            ["{who} pays off three old debts that aren't theirs", "{who} makes {other} an offer", "{who} is suddenly very kind to everybody at {place}", "{who} asks for the old charters, and reads all of them"],
+            ["A respected voice against {who} retires without a word", "{other} changes sides, and tells nobody", "{faction} loses a vote that it never loses", "Someone finds a law that nobody remembers passing"],
+            ["Guards nobody hired are standing at {place}", "{who} is asked to step in, just until things settle", "{other} is arrested for something that {who} did", "{faction} is told to keep out of it, and does"],
+            ["{who} no longer bothers to hide it", "{place} belongs to {who} in all but name", "The ones who signed against {who} are visited at night", "{faction} swears loyalty, with its teeth together"],
+            ["{who} takes the seat, and nobody is left who can say no", "{place} will not be the same again, and has a new name", "{who} is crowned, or near enough, and the party is not invited"],
+            ["Can't resist explaining", "Needs to be liked, by one person in particular", "Made the same promise to two people"]),
+        // Waking something
+        1 => scheme(["Serves something that hasn't woken up yet", "Has been promised an answer by a voice in the ground", "Wants to end winter, and hasn't read the last page"],
+            ["{who} starts to buy candles, rope and old maps", "{who} spends three nights at {place}, and comes back barefoot", "A scholar in {elsewhere} sells {who} a book, and then wants it back", "{who} begins to hum, and can't say what"],
+            ["Animals won't go near {place}", "Somebody has been digging, and has filled it in again", "{other} has started to have the same dream as {who}", "The one record of “{event}” disappears"],
+            ["Seven people are missing, and all were born in the same month", "{other} goes missing", "The bells ring by themselves, and always the same number", "The ground at {place} is warm"],
+            ["{who} stops casting a shadow", "{place} is closed to everyone, for its own safety", "The stars over {elsewhere} are wrong, and sailors are turning back", "Everybody who sleeps hears their name"],
+            ["It wakes, and it is not what {who} was promised", "{place} sinks, opens or sings. Nobody who saw it agrees", "{who} gets their answer, and everyone has to live with it"],
+            ["Needs a bell, a boat and a clear night, all at once", "Has doubts, and writes them down", "Mispronounces one word"]),
+        // Buying everything
+        2 => scheme(["Wants to buy the whole town, quietly", "Intends to be owed by everybody", "Knows that something will be worth a fortune in spring, and wants all of it"],
+            ["{who} buys a failing business, and then the one beside it", "Money changes hands at {place}", "{who} lends {other} more than they asked for", "Somebody is buying up every boat, cart and mule"],
+            ["Prices go up by a little, everywhere, on the same day", "{faction} finds that its debts have a new owner", "The honest lender in town is robbed", "{other} signs something without reading it"],
+            ["A shop that said no to {who} burns down", "People start to leave {elsewhere}", "{place} is sold, and the sellers won't say to whom", "Bread is sold by the slice"],
+            ["{who} owns the well", "Somebody breaks {faction}, or buys them", "Wages are paid in {who}'s own coin", "{other} works for {who} now, and looks at the floor"],
+            ["{who} owns everything in sight, and closes the road", "{who} calls in every debt on one morning", "{place} is pulled down for what's under it"],
+            ["Always pays their debts, even to enemies", "Keeps two sets of books in the same drawer", "Doesn't know what anything is for"]),
+        // Revenge
+        3 => scheme(["Wants one family to feel what theirs felt", "Lost somebody in “{event}”, and has found out who was paid", "Was blamed for it, and has had years to think"],
+            ["{who} comes back to town, and only one person goes pale", "{who} starts asking questions about {other}", "{who} visits a grave at {place}, and then a locksmith", "Somebody gets a dead flower in a letter"],
+            ["The first of five is found, with a coin in the left hand", "{other} sells their house in a hurry", "A portrait is cut out of its frame, and only one face is taken", "Something {who} did is blamed on {faction}"],
+            ["The second and third are found together", "{other} begs for protection, and won't say from whom", "A fire at {place} destroys the only proof", "An innocent person is hanged for it"],
+            ["{who} sends the last one an invitation", "What was done in “{event}” is read aloud at {place}", "{faction} is asked to choose, in public", "The last one confesses, to the wrong person"],
+            ["{who} has all five, and nothing to get up for", "{place} pays for what its grandparents did", "{who} finds out it was the wrong family"],
+            ["Will not harm a child", "Wants to be stopped, and can't say so", "Has kept one letter that proves it all"]),
+        // Covering it up
+        4 => scheme(["Is covering up an older crime", "Made one mistake, years ago, and has been tidying ever since", "Is protecting somebody who doesn't deserve it"],
+            ["Somebody who knew too much leaves in the night", "{who} has a wall rebuilt at {place}", "{who} is the first to help, and asks what was found", "{who} offers the party good money to look somewhere else"],
+            ["A page is missing from the register, cut out very neatly", "{other} remembers it differently from how they did last week", "The clerk has an accident on a dry staircase", "The official account of “{event}” is now one page long"],
+            ["{other} is paid to confess", "A witness is found in the river, and it's called a shame", "The records at {place} burn, and only the records", "{faction} starts to ask questions, and then stops"],
+            ["{who} turns up at the party's inn, just to talk", "“{thread}” is answered in public, with a lie", "Everybody who helped {who} is sent away, in one cart", "The party's names are on a warrant"],
+            ["The cart never arrives, and {who} is the only one who knows", "{who} is honored for solving it", "The party is blamed for all of it"],
+            ["Keeps a souvenir", "Has never once checked the cellar", "Told one person, when drunk, and isn't sure whom"]),
+        // Cheating death
+        5 => scheme(["Is dying, and has found a way around it", "Wants somebody back, whatever comes back with them", "Has been alive for too long, and needs to go on paying for it"],
+            ["{who} sends the doctors away, and looks better for it", "{who} buys a coffin in the wrong size", "{who} asks {other} for a lock of hair", "Graves at {place} have been opened, politely"],
+            ["A healthy child goes gray in an afternoon", "{other} can't get warm", "{who} hasn't eaten in front of anybody for a week", "The priest at {place} resigns, and won't be near a mirror"],
+            ["The sick in {elsewhere} are being visited by a kind stranger", "A whole street forgets how old it is", "{who} is seen in two places", "{other} signs over the years they have left"],
+            ["The flowers die on every sill that {who} walks past", "People at {place} are born old", "{faction} offers to help {who}, for the same favor", "{who} is twenty again, and terrible company"],
+            ["{who} can't die now, and somebody else can't stop", "Everybody at {place} ages a year each night", "They come back, and they aren't who {who} remembers"],
+            ["Trusts one person too much", "Has to be home by sunrise, and lives far out", "Loves somebody who won't forgive it"]),
+        // Starting a war
+        6 => scheme(["Wants a war, and doesn't mind whose", "Sells swords, and it has been a quiet year", "Is sure that they are the hero, and is short of an enemy"],
+            ["A border stone is moved by forty feet", "{who} makes a speech at {place}, and pays for the beer", "{who} sells the same map to both sides", "A messenger from {elsewhere} doesn't arrive"],
+            ["An arrow with the wrong feathers is found in the right body", "{other} is insulted at dinner, by arrangement", "Strangers are seen at {place}, always in pairs", "{faction} begins to count its horses"],
+            ["A bridge comes down with people on it", "A wedding that would have made peace is called off", "{other} is taken hostage by nobody in particular", "Boys at {place} are learning to march"],
+            ["Both sides say that they were attacked first, and both can prove it", "{elsewhere} is burning", "{faction} picks a side, and it's the wrong one", "The last envoy is sent home in a box"],
+            ["The war begins on a holiday, and {who} sells flags", "{place} changes hands three times in a week", "Nobody can remember what it was about, except {who}"],
+            ["Keeps a diary, and somebody has read it", "Has a child on the wrong side of the border", "Is terrified of blood"]),
+        // A great theft
+        7 => scheme(["Is going to steal something that everybody can see", "Wants to take back what was taken from them, and then a bit more", "Was told that it can't be done"],
+            ["{who} gets a dull job at {place}, and is good at it", "Somebody has been pacing out the street at night", "{who} hires a tumbler, a locksmith and a liar", "{who} and {other} pretend not to know each other"],
+            ["A copy is made, by the one person who could tell it from the real one", "The guards at {place} have all been given the same wine", "{other} loses a key, and finds it again an hour later", "{faction} moves something for safety, to the worst possible place"],
+            ["A parade is announced, for no reason", "One of the crew is dead, and the others say it was a fever", "There's a tunnel under {place}, and it's nearly long enough", "{other} tries to sell the story to {faction}"],
+            ["The lights go out at {place}, for as long as it takes to count to ninety", "The wrong person is caught with the copy", "{who} betrays the crew, or the other way around", "Everyone at {place} swears that nothing is missing"],
+            ["It's gone, and so is {who}", "It's gone, and it turns out that it was keeping something shut", "It's gone, and the party has the copy"],
+            ["Always leaves a card", "Can't pass a locked door, even when in a hurry", "Has fallen for the mark"]),
+        // A false faith
+        8 => scheme(["Has invented a god, and it has started to answer", "Wants to be believed, and has run out of patience", "Saw something once, and everybody laughed"],
+            ["{who} heals a lame man at {place}, who was fine the day before", "Chalk signs appear on doors, and people like them", "{who} gives away everything they own, in front of a crowd", "{other} comes home changed, and very calm"],
+            ["Everyone in the first row smiles at the same moment", "Families are asked to choose", "{other} gives {who} their house", "{faction} sends somebody to laugh at it, and they stay"],
+            ["The old temple at {place} is empty, and locked from inside", "Somebody who asked the wrong question has taken a vow of silence", "{other} walks in one evening, and isn't seen again", "They've started to build something, and nobody will say what"],
+            ["{who} names a day", "{place} is closed to everyone who doesn't wear the sign", "{faction} kneels", "Everybody is given an answer to “{thread}”, and it's the same lie"],
+            ["The day comes, and nobody at {place} wakes up the same", "The day comes, nothing happens, and somebody has to be blamed", "The god turns up, and has questions for {who}"],
+            ["Is terrified of being laughed at", "Has stopped pretending, without noticing", "Was seen buying the lame man a drink"]),
+        // Poison, slowly
+        9 => scheme(["Wants everybody to need what only they can sell", "Is trying something out on people who won't be missed", "Means to empty the town, and keep the houses"],
+            ["People at {place} are tired, and it's put down to the weather", "{who} opens a clinic, and it's free", "{who} has stopped drinking the water", "{other} is the first to fall ill"],
+            ["The fever spares everybody who bought from {who}", "The healer who doubted it has left town, without the good shoes", "Fish are floating below {place}", "{other} recovers, and can't remember a week of it"],
+            ["There's a line outside {who}'s door, and a fight in it", "{elsewhere} shuts its gates", "{faction} gets its medicine first, and is told why", "The cemetery at {place} needs a second field"],
+            ["The cure works for a shorter time with each dose", "{who} can ask for anything now, and does", "Half of the houses at {place} are for sale, to one buyer", "{other} finds the barrel, and isn't seen again"],
+            ["Nobody at {place} can go a day without {who}", "The town is empty, and {who} has all of the keys", "It gets out of hand, and {who} has it too"],
+            ["Is allergic to it, and careless", "Labels everything", "Owes their own life to somebody in the sick ward"]),
+        // Somebody else's face
+        10 => scheme(["Isn't who they say, and likes this life better", "Is replacing people, one at a time, with ones who listen", "Was sent to be somebody, and has gone too far in"],
+            ["{who} has forgotten a joke that they used to tell", "{other}'s dog growls at {who}", "{who} writes with the other hand now", "A tailor at {place} is making the same coat twice"],
+            ["Somebody saw {who} in {elsewhere}, on the same evening", "{other} is suddenly much nicer", "An old friend of {who} is turned away at the door", "There's a mask maker at {place} who won't open to customers"],
+            ["A body is found, and it's {who}'s, by the teeth", "{other} doesn't know their own mother", "Half of {faction} agrees on everything now", "Somebody locks up every mirror at {place}"],
+            ["{who} asks the party for help against a person who looks just like them", "There are two of {other}, and both are crying", "{faction} gives an order that it would never have given", "One of the party is said to have been somewhere they weren't"],
+            ["There's nobody left at {place} who remembers the real one", "{who} takes the life they wanted, and the other one is buried under it", "Everybody is who they say again, apart from one"],
+            ["Talks to mirrors", "Kept the real one alive, for company", "Can't whistle"]),
+        // Rewriting what happened
+        _ => scheme(["Wants to be forgiven by somebody who is dead", "Means to undo “{event}”, whoever it costs", "Was promised something, and is done waiting"],
+            ["{who} collects everything that was there on that day, down to the chairs", "{who} asks everybody the same question about “{event}”", "{who} pays {other} to tell it again, slowly", "{who} moves back into a house that isn't there any more"],
+            ["Clocks at {place} disagree, by more each day", "{other} remembers a brother they never had", "An old letter gets a new last line", "{faction} can't find its own founding stone"],
+            ["Somebody who died years ago buys bread", "{place} has a street that wasn't there", "{other} is gone, and nobody asks after them", "People hum a song that was never written"],
+            ["“{event}” has never happened, according to everybody but the party", "{who} is young in the mornings", "{elsewhere} isn't on the map, and there's no gap", "{other} leaves a note for the party, in the party's own handwriting"],
+            ["{who} gets the day back, and everything after it is gone", "It happened after all, and worse, and it was {who} who did it", "{who} is forgiven, and nobody knows for what"],
+            ["Keeps one thing from the old days in a pocket", "Would stop, if the right person asked", "Has done this before, and left notes"]),
+    }
+}
+
+/// The kind of scheme that held lines belong to.
+priv fn scheme_of(keep: Vec<Part>) -> Option<u64> {
+    for n in 0..SCHEMES {
+        let x = scheme_at(n)
+        for p in keep {
+            let line = if p.template.is_empty() { p.text.clone() } else { p.template.clone() }
+            if p.slot == "aim" && x.aims.contains(line) { return .Some(n) }
+            if p.slot == "flaw" && x.flaws.contains(line) { return .Some(n) }
+            for i in 0..x.steps.len() { if p.slot == "step${i + 1}" && x.steps[i].contains(line) { return .Some(n) } }
+        }
+    }
+    .None
+}

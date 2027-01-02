@@ -1,0 +1,89 @@
+/// The halves that stories about things, places and people are put together from. Any first half goes with any second.
+namespace book
+
+/// Every line of `a` with every line of `b` after it.
+priv fn both(a: Vec<str>, b: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in a { for y in b { out.push("$x $y") } }
+    out
+}
+
+/// Where a thing comes from, and then how it got here.
+priv const MADE: Vec<str> = [
+    "Made in {elsewhere} by a smith who never made another.", "{faction} had it made, paid for it, and never came to collect it.", "It was a wedding present, and the wedding was called off.", "Made as a pair. The other one is at the bottom of the sea.",
+    "Somebody made it in prison, out of what there was.", "Nobody made it. It was found like this, in the middle of a field.", "It was made for a child who never grew into it.", "{other}'s grandmother made it, and wouldn't have it in the house.",
+    "A king was buried with it, twice.", "It was made to stop a war, and started one.", "It was forged from the bell of {elsewhere}.", "Somebody made it in one night, and never spoke again.", "It was the prize at a fair, and nobody asked where it came from.",
+    "It was made by three sisters, who each blame the others.", "It was ordered by letter, and the letter was signed {other}.", "It is a copy, and better than the real one.",
+]
+priv const PASSED: Vec<str> = [
+    "It was there for “{event}”. Nobody noticed until afterward.", "It was lost in “{event}”, and somebody has been looking for it since.", "Three people in {place} claim to have inherited it.", "{other} gave it away in a hurry, the same night as “{event}”.",
+    "It left {elsewhere} in a coffin with nobody in it.", "It has been buried twice, and dug up three times.", "{other} once owned it, and says it was stolen. It was not.", "It has been lost at cards by better people than this.", "Somebody swapped it for a horse, and the horse was worth more.",
+    "It hung over a bar for thirty years, and was called ugly.", "{faction} took it as payment, and then wanted the money after all.", "A thief brought it back, with a note.", "It was under a floor at {place} until the floor was sold.", "Its last four owners all died in bed, at the same age.", "Somebody tried to melt it down. It cost them the smithy.",
+    "It turned up in a sack of flour, and the baker moved away.", "{other} has a scar from it, and a different story each time.", "It was sent to somebody in {elsewhere}, and came back unopened.",
+]
+
+priv const SEEKERS: Vec<str> = [
+    "{other} would give almost anything to have it back.", "Somebody from {faction} has offered a price for it, and a worse one for whoever keeps it.", "It is the answer to “{thread}”, for anyone who looks closely.", "{other} recognizes it at once, and lies about that.", "{faction} swore that it was destroyed. They would rather not be corrected.",
+    "It belongs in {elsewhere}, and things will go badly there until it is returned.", "Nobody is looking for it yet.", "A collector has a shelf ready, with a label.", "Whoever made it would like it unmade.", "A child in {elsewhere} has drawn it, over and over.", "Two museums say that they already have it.", "{other} needs it for one evening, and won't say which.",
+]
+priv const SEEKING: Vec<str> = [
+    "They'll ask nicely, once.", "They have a drawing of it, and the drawing is wrong in one place.", "They've hired somebody good.", "They don't know yet that it has been found.", "They think the party stole it.", "They would trade something better for it, without saying that it's better.",
+    "They've started to ask at inns.", "They're frightened of it, and want it anyway.", "They can feel it when it's used.", "They're already in town.", "They'd settle for knowing that it's safe.", "They were told that it was cursed, and laughed a little too long.",
+]
+
+priv const SPOTS: Vec<str> = [
+    "Under the floor at {place}, in a box with {other}'s name on it.", "In plain sight at {place}. Everybody thinks it's worthless.", "{other} is sitting on it, and knows.", "Sewn into a coat that somebody left at {place}.", "Behind a wall at {place} that is newer than the others.", "In a cart that belongs to {faction}, between deliveries.",
+    "Down the well at {place}, on a rope that is still wet.", "In a grave with a name on it and nobody in it.", "Inside a stuffed animal, which is looking at the door.", "In a beehive, and the bees are awake.", "Up a chimney that hasn't been lit this year.", "In a boat that was sunk on purpose, in six feet of water.", "In the one barrel that doesn't slosh.", "Under a dog.",
+    "Behind the altar at {place}, where only the cleaner looks.", "In a scarecrow's chest.",
+]
+priv const GUARDS: Vec<str> = [
+    "Someone has been feeding whatever guards it.", "The lock is new, and the key is in it.", "There's a second set of footprints, and only going in.", "It has been found before, and put back.", "A bell is tied to it with thread.", "Whoever hid it left directions, and they're wrong on purpose.", "It can only be reached at low tide, or when the baker is asleep.", "There's a very old sandwich beside it.",
+    "Something lives there now, and likes it.", "A child knows, and is open to bribes.", "It's too heavy for one, and there's only room for one.", "The floor gives way for anybody in boots.", "Somebody is watching the place from across the road.", "It's cursed, according to a sign. The sign is in fresh paint.",
+]
+
+priv const CATCHES: Vec<str> = [
+    "It was {faction}'s payroll. They count it on the first of the month.", "{other} hid it, and comes back to look at it.", "It was collected for whoever could explain “{thread}”.", "It went missing during “{event}”, and somebody else was blamed.", "One of the pieces belongs to {other}, who will recognize it.", "Taking it is easy. Selling it anywhere near {place} is not.",
+    "It's the ransom for somebody who is still waiting.", "Every coin has a small notch in it, so that it can be followed.", "It's somebody's dowry, and the wedding is on Saturday.", "It was buried with a promise, and the promise was heard.", "It's exactly what the town owes in tax, to the penny.", "Half of it is owed to the dead, and they've kept count.",
+    "A thief with a good reason was going to take it tonight.", "It belongs to a school.", "The last person to spend any of it is in the next grave along.", "It's bait.", "It was stolen from {faction} by {other}, who has told nobody.", "There's a list with it, of everyone it was taken from.",
+]
+
+/// What is said, and then why anybody would believe it.
+priv const CLAIMS: Vec<str> = [
+    "{other} was never in {elsewhere} at all.", "{other} has been dead for a year. That's somebody else.", "{other} is buying up everything that has to do with “{event}”.", "{other} and {faction} have made a deal.", "{other} can't read, and has signed something.", "{other} talks to somebody in an empty room.", "{other} has a second family in {elsewhere}.",
+    "{other} pays for flowers on a grave with no name.", "{other} won a house at cards, and there was somebody in it.", "{other} hasn't got any older.", "{other} knows who did it, and is being paid to forget.", "{other} was a soldier once, on the other side.", "{other} sold something at {place} that wasn't theirs to sell.", "{other} is looking for a doctor who can keep quiet.",
+    "Nobody who takes work from {faction} comes home.", "There is no money left in the coffers of {faction}.", "Somebody's nephew is running {faction}.", "There's a prisoner of {faction} whom nobody is allowed to feed.", "Somebody from {faction} has been asking for left-handed people.", "The luck of {faction} comes from something in a cellar.", "There's about to be a split in {faction}, and both halves want {place}.", "{faction} burned a warehouse of their own.",
+    "There's a second way into {place}, and {other} knows it.", "The water at {place} is safe to drink again. It never was before.", "There's a room at {place} that is bigger than it should be.", "{place} is built on top of another one.", "Somebody lives in the walls at {place}.", "Whoever sleeps at {place} for nine nights gets a wish.", "{place} was sold last week, to a person with no shadow.", "Nothing that is dropped at {place} is ever found.",
+    "“{event}” was no accident. Someone was paid.", "“{event}” is going to happen again, on the same day.", "Somebody was rescued from “{event}”, and is being hidden.", "“{event}” was a mistake. They were after somebody else.", "Something was taken during “{event}”, and nobody has reported it.", "They got the wrong one for “{event}”.",
+    "If you ask about “{thread}”, people stop talking to you.", "Somebody has solved “{thread}”, and left town in a hurry.", "There's a reward for “{thread}”, and it's too big.", "“{thread}” is only half of the question.",
+    "Somebody saw a light in {elsewhere} last night, and it was moving.", "Everyone in {elsewhere} has the same dream.", "The road to {elsewhere} is a day longer than it was.", "They've stopped burying people in {elsewhere}.", "A ship from {elsewhere} came in with nobody on it.", "In {elsewhere} they pay by the tooth.",
+    "There's a child who was born knowing everybody's name.", "The old king isn't dead, just tired.", "Someone is selling maps with a town on them that isn't there.", "The gallows were used last night, and nobody was hanged.", "A wolf came to the door and asked the way.", "The new priest has never been seen to eat.",
+]
+priv const PROOFS: Vec<str> = [
+    "The cook saw it.", "A ferryman swears to it, sober.", "There's a letter about it, going around for a coin a look.", "Two people have been hurt for saying so.", "The one who started it has taken it back, loudly.", "Everyone knows, and nobody says it.", "It was carved on a privy door, and somebody scratched it out.", "It's been said before, twenty years ago.",
+    "A carter heard it in the next town, which is odd.", "A child made a rhyme of it.", "The guards laugh about it, a bit too much.", "Somebody fainted on hearing it.", "There's a bet on it, and the odds are short.", "The priest spoke against it, by name.", "It comes with a drawing.", "Nobody will say who told them.",
+    "It costs a drink, and a second one for the ending.", "The dog agrees.",
+]
+
+priv const VERDICTS: Vec<str> = [
+    "True, every word.", "True, but it happened to somebody else.", "True, and it's the harmless part.", "True once, a long time ago.", "False. {other} started it.", "False, and {faction} paid to keep it going.", "Half of it. The part that sounds impossible is the true part.", "It wasn't true yesterday. Hearing it gave somebody the idea.",
+    "False, but acting on it leads to something real about “{thread}”.", "Nobody knows, not even whoever started it.", "False, and the truth is worse.", "True, apart from the name.", "It's a code, and it has already been answered.", "True, and {other} would rather be hated than have it known.",
+]
+priv const OUTCOMES: Vec<str> = [
+    "Whoever it's about has just heard it too.", "Asking about it gets back to {faction} by nightfall.", "There's money in keeping it quiet.", "Somebody is packing because of it.", "It will be out of date by tomorrow.", "{other} could prove it, and is waiting to be asked.", "The proof is at {place}, and it isn't hidden.", "Somebody will get hurt if it's repeated.",
+    "It was meant for the party's ears.", "Nobody will thank them for finding out.", "It's the first good news in a long time, in a way.", "There's a second rumor behind it, which is better.", "It explains a small thing that has been bothering {other}.", "The ones who laugh at it are the ones to watch.",
+]
+
+priv const MOUTHS: Vec<str> = [
+    "{other} tells it to anyone who will listen.", "A child at {place}, for a coin.", "Written on a wall at {place}, and painted over twice.", "{other} lets it slip, and then asks the party to forget it.", "Two people from {faction}, talking too loudly.", "A drunk at {place}, who denies it in the morning.", "A barber, with a razor at one of the characters' throats.", "An old woman who takes them for somebody else.",
+    "A letter that was delivered to the wrong room.", "A puppet show, and the crowd goes quiet.", "A prisoner in the stocks, who wants water.", "Somebody in the next room, through the wall.", "A song, in the third verse that nobody sings.", "A peddler from {elsewhere}, who wishes they hadn't heard it.", "A parrot, which has had it from somebody.", "{other}, who is sure that the party knew already.",
+]
+
+priv const REGULARS: Vec<str> = [
+    "{other} drinks here alone, and pays for two.", "No one here talks about “{event}” before dark.", "The back room is rented to {faction}, and nobody sees them use the front door.", "There is a bet on the wall about “{thread}”.", "The cook came from {elsewhere}, and won't say why.", "Whoever mentions {other} gets a free drink, or is shown the door. It depends on the night.", "The owner has a second set of books.",
+    "Nobody from {faction} has ever been asked to pay, and that's getting awkward.", "Somebody has rented the best room for a year, and never come.", "{other} used to own half of it.", "They water the beer for anyone from {elsewhere}.", "The cellar door is nailed shut from this side.", "A card game upstairs has been going since “{event}”.", "The singer knows what happened, and has put it in a song.",
+    "Two regulars haven't spoken for nine years, and share a table.", "The stable boy is somebody's missing heir.", "Everyone here was at “{event}”, if you believe them.", "{other} leaves letters behind the third brick.",
+]
+priv const TONIGHT: Vec<str> = [
+    "Tonight there's a stranger in the good chair.", "Tonight it's full, and no one is talking.", "Tonight somebody is celebrating, by themselves.", "Tonight the owner keeps looking at the door.", "Tonight there's a wedding in, and the groom isn't.", "Tonight a traveling judge has taken a room.", "Tonight the fire is out, and nobody will say why.", "Tonight somebody is paying for everyone.",
+    "Tonight there's blood on the step, and sawdust on the blood.", "Tonight the band is terrible, and the crowd adores it.", "Tonight a child is asleep under the table, and belongs to no one.", "Tonight two guards are here, without their badges.", "Tonight all the knives have been counted, and there's one too few.", "Tonight there's a place laid for the party.",
+]
