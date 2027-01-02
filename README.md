@@ -21,11 +21,15 @@ by reading the text, and rolls encounters, items and plots out of them. Initiati
 - **Ticking clocks** are what happens if nobody steps in. Each step you let happen goes on the timeline.
 - **The timeline** puts history, sessions, events and the characters' notes in order, and each opens its page. Give the
   world its own months, weeks, holidays and moons, and it can be read as a calendar too.
-- **Overview** is where a campaign opens: the latest session, its characters and what is still open. From there,
-  **Prepare session** puts on one page what happened last, what is still moving and who is likely to come up. It also lists the clues the
-  players have found and may have forgotten, and writes a "Previously on" recap for them that keeps back what sounds like a
-  secret. A secret's page is where clues are ticked off. While you
-  play, one line there adds to the latest session.
+- **I need this** is where a campaign opens, for the middle of a game. One tap gives a person, a name, a fight, a tavern, a
+  rumor, a scene, a map, treasure, an item, a plot or a whole land. The session being played is under it, with one line for
+  adding to it.
+- **What was that?** is the other half: ask, or start typing a name to go to its page. Under that are what happened last
+  time, the clues the players have found, who has come up lately, the timeline and the relationships.
+- **Between games** has everything that can wait: wrapping up, preparing, bringing in notes, details and backups.
+- **Prepare session** puts on one page what happened last, what is still moving and who is likely to come up. It also lists
+  the clues the players have found and may have forgotten, and writes a "Previously on" recap for them that keeps back what
+  sounds like a secret. A secret's page is where clues are ticked off.
 - **Wrap up a session** reads the rough notes you type after a game and suggests what to update: new people and places,
   who died or turned up, quests and secrets, and who has what now. Each suggestion shows the line it came from. You check
   them all on one page, and nothing changes until you save. It goes by patterns of words, in the browser, and isn't an AI.
@@ -34,16 +38,15 @@ by reading the text, and rolls encounters, items and plots out of them. Initiati
   timeline.
 - **Handouts** are letters and pictures for the players. Show one on the screen with nothing else around it, or save it as a
   file to send. Players have no login of their own.
-- **Generate** rolls scenes, people, maps, items, treasure, loot by the rules, taverns, rumors and villain plots. A person comes with a face, a
-  voice and something to say, a past, what they want, fear and hide, and a tie to something already in your notes. **Who did
-  they just meet?** on the Overview rolls one at once. Any line can be rolled again by itself. Maps are of a dungeon, a town or a region, and come with what is in each room or town. Keep what you like.
-- **Land**, under Generate, grows a whole region from one number: towns that live on what the land gives, 120 years in which one thing
+- **I need…** rolls scenes, fights, people, maps, items, treasure, loot by the rules, taverns, rumors and villain plots. A person comes with a face, a
+  voice and something to say, a past, what they want, fear and hide, and a tie to something already in your notes. Any line can be rolled again by itself. Maps are of a dungeon, a town or a region, and come with what is in each room or town. Keep what you like.
+- **A whole land** grows a whole region from one number: towns that live on what the land gives, 120 years in which one thing
   leads to another, the powers that came out of it, and people whose lives turned on those events. Open a town, then somebody in it. Keep
   one person or the whole land, and go back in from the region's page with **Look closer**.
 - **Random tables** of your own roll from the same page. Number the lines to make some likelier, and put the name of
   another table in {braces} to roll on that one too.
 - **Bring in notes** reads text or Markdown you already have and suggests what each part is. You check it before it's added.
-- **Ask** answers questions such as "what was the kid they met at the beginning called?" from all of those notes. It
+- **Asking** answers questions such as "what was the kid they met at the beginning called?" from all of those notes. It
   quotes the lines it found and says whose notes they're from. This is a search that runs in the browser, not an AI:
   it knows many words for the same thing and when things happened, but it can't reason, and it says so when the notes
   may not have an answer.

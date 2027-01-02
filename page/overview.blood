@@ -1,12 +1,12 @@
 /// The ways around a campaign, and the page each one opens on.
 namespace page
 
-/// The parts of a campaign. Notes is the list beside everything else, and only a phone needs a
-/// way to it.
+/// The parts of a campaign. What is needed in the middle of a game comes first: something new, and something from
+/// before. Notes is the list beside everything else, and only a phone needs a way to it.
 @derive(Copy, Eq, Show)
-pub enum Section { Overview, Notes, Timeline, Ask, Generate }
+pub enum Section { Need, Recall, Notes, Between }
 
-priv const SECTIONS: Vec<Section> = [.Overview, .Notes, .Timeline, .Ask, .Generate]
+priv const SECTIONS: Vec<Section> = [.Need, .Recall, .Notes, .Between]
 
 /// The order kinds are listed in: what gets opened most comes first.
 pub const ORDER: Vec<str> = [
@@ -27,26 +27,29 @@ pub fn region_of(kind: str) -> str {
 
 pub fn State.section(s: State) -> Section {
     match s.panel {
-        .Overview | .Prep | .Wrap | .Moves | .Web => .Overview,
-        .List => .Notes,
-        .Show => .Notes,
-        .Write => if s.timeline { .Timeline } else { .Notes },
-        .Tools(side) => if side == Side.Ask { .Ask } else { .Generate },
+        .Overview | .Tools(.Forge) => .Need,
+        .Web | .Tools(.Ask) => .Recall,
+        .Between | .Prep | .Wrap | .Moves => .Between,
+        .List | .Show => .Notes,
+        .Write => if s.timeline { .Recall } else { .Notes },
     }
 }
 
-priv fn label_of(x: Section) -> str {
-    match x { .Overview => "Overview", .Notes => "Notes", .Timeline => "Timeline", .Ask => "Ask", .Generate => "Generate" }
+priv fn label_of(x: Section, phone: bool) -> str {
+    match x {
+        .Need => if phone { "I need" } else { "I need this" },
+        .Recall => "What was that?",
+        .Notes => "Notes",
+        .Between => "Between games",
+    }
 }
 
-priv fn way_to(s: State, x: Section) -> Msg {
+priv fn way_to(x: Section) -> Msg {
     match x {
-        .Overview => .Go(.Overview),
+        .Need => .Go(.Overview),
+        .Recall => .Go(.Tools(.Ask)),
         .Notes => .Go(.List),
-        .Timeline => .Timeline,
-        .Ask => .Go(.Tools(.Ask)),
-        // Until a scene has been rolled, this opens on building an encounter.
-        .Generate => if s.making == Making.Encounter && s.encounter is .None { .BuildFight } else { .Go(.Tools(.Forge)) },
+        .Between => .Go(.Between),
     }
 }
 
@@ -58,12 +61,15 @@ pub fn draw_menu(s: State, phone: bool, mut v: web.View<Msg>) {
     v.nav(class: class, label: called) { v =>
         for x in SECTIONS {
             if x == Section.Notes && !phone { continue }
-            // With room for everything, the notes are always there and the overview is beside them.
-            let on = x == at || (!phone && x == Section.Overview && s.panel == Panel.List)
-            let key = label_of(x)
-            v.button_with(key, way_to(s, x), class: if on { "on" } else { "" }) { v =>
+            // With room for everything, the notes are always there and the opening page is beside them.
+            let on = x == at || (!phone && x == Section.Need && s.panel == Panel.List)
+            let lead = x == Section.Need || x == Section.Recall
+            let class = "${if lead { "lead" } else { "" }}${if on { " on" } else { "" }}"
+            let key = label_of(x, false)
+            v.button_with(key, way_to(x), class: class) { v =>
+                if phone { v.aria(.Label(label_of(x, false))) }
                 if on { v.attr("aria-current", "page") }
-                v.text(label_of(x))
+                v.text(label_of(x, phone))
             }
         }
     }
@@ -71,39 +77,26 @@ pub fn draw_menu(s: State, phone: bool, mut v: web.View<Msg>) {
 
 // ── The overview ─────────────────────────────────────────────────────────────
 
+/// Where a campaign opens: what is needed at the table, and then the game that is going on.
 pub fn draw_overview(s: State, mut v: web.View<Msg>) {
-    let c = s.campaign
+    let empty = s.is_empty()
     v.div(key: "overview", id: "overview", class: "page scroll") { v =>
         v.attr("tabindex", "-1")
-        v.div(class: "home-head") { v =>
-            v.h2 { v => v.text("Overview") }
-            v.button("about-open", "Campaign details", .AskTitle(s.here.clone()), class: "link")
-        }
-        if s.is_empty() {
+        if empty {
             draw_welcome(mut v)
         } else {
-            v.div(class: "quick") { v =>
-                v.form("quick-ask", "", { move _f => .Find }) { v =>
-                    v.field("quick-question", "Ask your campaign", s.question, autocomplete: "off", placeholder: "Ask your campaign anything") { move t => .Question(t) }
-                    v.submit("Ask", class: "btn")
-                }
+            v.section(key: "recall", label: "What was that?") { v =>
+                v.h2 { v => v.text("What was that?") }
+                draw_question(s, mut v)
             }
-            v.div(class: "row ways") { v =>
-                v.button("go-prep", "Prepare session ${c.latest_session() + 1}", .Go(.Prep), class: "btn")
-                v.button("go-wrap", "Wrap up a session", .AskWrap, class: "btn")
-                v.button("go-stranger", "Who did they just meet?", .MeetStranger, class: "btn")
-                v.button("go-moves", "Meanwhile…", .AskMoves, class: "btn")
-                v.button("go-fight", "Build an encounter", .BuildFight, class: "btn")
-                v.button("go-web", "Relationships", .Go(.Web), class: "btn")
-            }
+        }
+        draw_needs(s, mut v)
+        if !empty {
             draw_latest(s, mut v)
             draw_party(s, mut v)
-            draw_open_ends(c, mut v)
+            draw_open_ends(s.campaign, mut v)
         }
-        v.div(class: "foot") { v =>
-            if !s.is_empty() { v.button("bring-open", "Bring in notes", .AskBring, class: "link") }
-            if !s.demo { v.button("files-open", "Export and backups", .AskFiles, class: "link"); v.button("ai-open", if s.has_ai() { "Your AI" } else { "Connect your own AI" }, .AskAi, class: "link") }
-        }
+        if !s.demo && !s.has_ai() { v.div(class: "foot") { v => v.button("ai-open", "Connect your own AI", .AskAi, class: "link") } }
     }
 }
 
@@ -140,10 +133,6 @@ priv fn draw_party(s: State, mut v: web.View<Msg>) {
     v.section(key: "party", label: "Characters") { v =>
         v.div(class: "home-head") { v =>
             v.h3 { v => v.text("Characters") }
-            v.div(class: "row") { v =>
-                v.button("add-character", "Add a character", .AskNew("character", ""), class: "btn")
-                v.button("import-character", "Import from D&D Beyond", .AskSheet(""), class: "btn quiet")
-            }
         }
         let any = false
         v.div(class: "cards") { v =>
@@ -153,7 +142,13 @@ priv fn draw_party(s: State, mut v: web.View<Msg>) {
                 draw_card(e, mut v)
             }
         }
-        if !any { v.p(class: "note") { v => v.text("Nobody yet. A character keeps their own notes, and can play in more than one campaign.") } }
+        if !any {
+            v.p(class: "note") { v => v.text("Nobody yet. A character keeps their own notes, and can play in more than one campaign.") }
+            v.div(class: "row") { v =>
+                v.button("add-character", "Add a character", .AskNew("character", ""), class: "btn")
+                v.button("import-character", "Import from D&D Beyond", .AskSheet(""), class: "btn quiet")
+            }
+        }
     }
 }
 

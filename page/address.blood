@@ -27,12 +27,18 @@ pub fn State.root(s: State) -> str { if s.demo { DEMO.clone() } else { "/" } }
 /// Where the page is now.
 pub fn State.whereabouts(s: State) -> Address {
     if s.home { return Address { text: s.root() } }
-    let at = match s.section() {
-        .Overview => if s.panel == Panel.Prep { "prep" } else if s.panel == Panel.Wrap { "wrap" } else if s.panel == Panel.Moves { "meanwhile" } else if s.panel == Panel.Web { "web" } else { "overview" },
-        .Timeline => if s.calendar { "calendar" } else { "timeline" },
-        .Ask => "ask",
-        .Generate => if s.making == Making.World && s.land is .Some(l) { l.address() } else { "generate" },
-        .Notes => if s.panel == Panel.Show { "show-${s.current}" } else if s.panel == Panel.Write && !s.current.is_empty() { s.current.clone() } else { "notes" },
+    let at = match s.panel {
+        .Overview => "overview",
+        .Between => "between",
+        .Prep => "prep",
+        .Wrap => "wrap",
+        .Moves => "meanwhile",
+        .Web => "web",
+        .Tools(.Ask) => "ask",
+        .Tools(.Forge) => if s.making == Making.World && s.land is .Some(l) { l.address() } else { "generate-${word_of(s.making)}" },
+        .List => "notes",
+        .Show => "show-${s.current}",
+        .Write => if s.timeline { if s.calendar { "calendar" } else { "timeline" } } else if s.current.is_empty() { "notes" } else { s.current.clone() },
     }
     Address { text: "${s.root()}?c=${s.here}&at=$at" }
 }

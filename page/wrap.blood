@@ -167,7 +167,7 @@ pub fn draw_wrap(s: State, mut v: web.View<Msg>) {
     let w = s.wrap_now()
     let busy = s.wrapping is .Some(_)
     v.div(key: "wrap", id: "wrap", class: "page scroll") { v =>
-        v.button("to-overview", "‹ Overview", .Go(.Overview), class: "link")
+        v.button("to-between", "‹ Between games", .Go(.Between), class: "link")
         v.h2 { v => v.text("Wrap up a session") }
         v.p { v => v.text("Write what happened, as roughly as you like. Lorebook then suggests what to update: new people and places, who died, quests, secrets and the clues they found, and who has what now. Nothing changes until you say so.") }
         v.el("fieldset", class: "wrap-form") { v =>

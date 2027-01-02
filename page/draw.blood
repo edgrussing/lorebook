@@ -9,6 +9,7 @@ pub fn draw(s: State, mut v: web.View<Msg>) {
     }
     v.div(class: "app") { v =>
         v.attr("data-view", if s.panel == Panel.List { "list" } else { "open" })
+        draw_splash(s, mut v)
         if s.demo { draw_demo(mut v) }
         draw_mast(s, mut v)
         if s.home {
@@ -301,6 +302,7 @@ priv fn draw_open(s: State, mut v: web.View<Msg>) {
         .Wrap => draw_wrap(s, mut v),
         .Moves => draw_moves(s, mut v),
         .Web => draw_web(s, mut v),
+        .Between => draw_between(s, mut v),
         .Overview | .List | .Show => draw_overview(s, mut v),
     }
 }

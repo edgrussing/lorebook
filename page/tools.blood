@@ -60,11 +60,6 @@ pub fn draw_links(s: State, mut v: web.View<Msg>) {
 
 // ── The forge ────────────────────────────────────────────────────────────────
 
-priv const MAKINGS: Vec<(Making, str)> = [
-    (.Fight, "Encounter"), (.Encounter, "Scene"), (.Person, "Person"), (.Map, "Map"), (.World, "Land"), (.Item, "Item"),
-    (.Treasure, "Treasure"), (.Tavern, "Tavern"), (.Rumor, "Rumor"), (.Plot, "Plot"),
-]
-
 /// The name that [[book.MAKES]] has for it, or "" for what has a generator of its own.
 pub fn make_of(m: Making) -> str {
     match m { .Item => "item", .Treasure => "treasure", .Tavern => "tavern", .Rumor => "rumor", .Plot => "plot", _ => "" }
@@ -72,17 +67,10 @@ pub fn make_of(m: Making) -> str {
 
 pub fn draw_forge(s: State, mut v: web.View<Msg>) {
     v.div(key: "forge", id: "pane-forge", class: "page scroll") { v =>
-        v.h2 { v => v.text("Generate") }
-        v.div(class: "choose makings", role: "group") { v =>
-            v.aria(.Label("What to generate"))
-            for m in MAKINGS {
-                v.button_with(m.1, .Make(m.0), class: if s.making == m.0 { "on" } else { "" }) { v =>
-                    v.aria(.Pressed(s.making == m.0))
-                    v.text(m.1)
-                }
-            }
-        }
+        v.button("to-needs", "‹ I need…", .Go(.Overview), class: "link")
+        v.h2 { v => v.text(need_of(s.making)) }
         match s.making {
+            .Name => draw_names(s, mut v),
             .Fight => draw_fight(s, mut v),
             .Encounter => draw_encounter(s, mut v),
             .Person => draw_person(s, mut v),
@@ -346,22 +334,12 @@ pub fn draw_check(s: State, e: book.Entry, mut v: web.View<Msg>) {
 
 pub fn draw_ask(s: State, mut v: web.View<Msg>) {
     v.div(key: "ask", id: "pane-ask", class: "page scroll") { v =>
-        v.h2 { v => v.text("Ask") }
-        v.form("ask-form", "", { move _f => .Find }) { v =>
-            v.label { v =>
-                v.text("Ask your campaign ")
-                v.field("question", "", s.question, autocomplete: "off", placeholder: "What was the kid they met at the start called?") { move t => .Question(t) }
-            }
-            v.submit("Ask", class: "btn gold")
-        }
+        v.h2 { v => v.text("What was that?") }
+        draw_question(s, mut v)
         if s.found is .Some(f) { draw_found(s, f, mut v) }
-        v.h3(key: "claude-title") { v => v.text("Need more than a search?") }
-        v.p(key: "claude-why", class: "note") { v => v.text(if s.can_ask() { "${s.ai_name()} reads the same notes, and can work out what they don't say outright." } else if s.demo { "Copy your question with your notes, and paste it into any AI chat." } else { "Connect an AI of your own, or copy your question with your notes and paste it into any AI chat." }) }
-        v.div(class: "row") { v =>
-            if s.can_ask() { draw_claude(s, "ask-claude", "Ask ${s.ai_short()}", .AskQuestion, "btn", mut v) }
-            v.button("ask-copy", "Copy a prompt for Claude", .CopyQuestion, class: "btn quiet")
-            draw_ai_way(s, mut v)
-        }
+        // An AI is the second thing to try, so it stays out of the way until there is a question.
+        let asked = s.found is .Some(_) || !s.question.trim().is_empty() || s.asking is .Some(_)
+        if asked { draw_more(s, mut v) }
         draw_note("ask-note", s.ask_note, mut v)
         for a in s.answers {
             if a.campaign != s.here && a.stray is .None { continue }
@@ -374,6 +352,20 @@ pub fn draw_ask(s: State, mut v: web.View<Msg>) {
                     if !a.kept { v.button("drop", "Dismiss", .DropAnswer(a.id), class: "link") }
                 }
             }
+        }
+        draw_before(s, mut v)
+        if !asked { draw_more(s, mut v) }
+    }
+}
+
+priv fn draw_more(s: State, mut v: web.View<Msg>) {
+    v.div(key: "more", class: "more") { v =>
+        v.h3(key: "claude-title") { v => v.text("Need more than a search?") }
+        v.p(key: "claude-why", class: "note") { v => v.text(if s.can_ask() { "${s.ai_name()} reads the same notes, and can work out what they don't say outright." } else if s.demo { "Copy your question with your notes, and paste it into any AI chat." } else { "Connect an AI of your own, or copy your question with your notes and paste it into any AI chat." }) }
+        v.div(class: "row") { v =>
+            if s.can_ask() { draw_claude(s, "ask-claude", "Ask ${s.ai_short()}", .AskQuestion, "btn", mut v) }
+            v.button("ask-copy", "Copy a prompt for Claude", .CopyQuestion, class: "btn quiet")
+            draw_ai_way(s, mut v)
         }
     }
 }

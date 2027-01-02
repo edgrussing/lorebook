@@ -198,6 +198,8 @@ priv fn State.leave_behind(mut s: State) {
     s.story = .None
     s.extra = ""
     s.found = .None
+    s.names = Names {}
+    s.fight_due = false
     s.forge_note = Note {}
     if s.asking is .None { s.ask_note = Note {} }
     s.jot = ""
@@ -238,7 +240,7 @@ priv fn State.touch(mut s: State, mut c: web.Cmds<Msg>) {
     s.keep_copy(mut c)
 }
 
-/// Opens a campaign at its overview, with its latest session ready in the notes.
+/// Opens a campaign at what is needed at the table, with its latest session ready in the notes.
 pub fn State.enter(mut s: State, id: str, mut c: web.Cmds<Msg>) {
     s.saves.hurry()
     s.home = false
@@ -278,6 +280,7 @@ priv fn State.page_title(s: State) -> str {
     if s.home { return "Lorebook" }
     let at = match s.panel {
         .Overview => "",
+        .Between => "Between games",
         .List => "Notes",
         .Write => if s.timeline { if s.calendar { "Calendar" } else { "Timeline" } } else if s.open_at() is .Some(i) { s.shelf.entries[i].name.trim() } else { "" },
         .Show => if s.open_at() is .Some(i) { s.shelf.entries[i].name.trim() } else { "" },
@@ -285,7 +288,7 @@ priv fn State.page_title(s: State) -> str {
         .Wrap => "Wrap up",
         .Moves => "Meanwhile",
         .Web => "Relationships",
-        .Tools(side) => if side == Side.Ask { "Ask" } else { "Generate" },
+        .Tools(side) => if side == Side.Ask { "What was that?" } else { need_of(s.making) },
     }
     let parts: Vec<str> = []
     // What the players see says nothing about the campaign, in the browser's tab either.
@@ -634,6 +637,7 @@ pub fn State.replied(mut s: State, move why: Why, res: web.Response, mut c: web.
         .Rules => {
             s.rules = .Some(res.json<book.Rules>()?)
             s.rules_asked = false
+            if s.fight_due { s.fight_now() }
         },
         .KeepFight => {
             s.welcome(res.json<book.Entry>()?)
@@ -803,6 +807,27 @@ priv fn State.make(mut s: State, what: Making, mut c: web.Cmds<Msg>) {
     if what == Making.Fight { s.fetch_rules(mut c) }
 }
 
+/// Something new of this kind, with nothing to choose first.
+priv fn State.need(mut s: State, what: Making, mut c: web.Cmds<Msg>) {
+    s.make(what, mut c)
+    s.held = []
+    s.show(.Tools(.Forge))
+    match what {
+        .Fight => { s.fight_due = true; s.fight_now(); return },
+        .World => { if s.land is .None { s.another_land(false) }; return },
+        // A write-up is somebody's own words, and isn't rolled away from here.
+        .Encounter => if s.story is .Some(_) { return },
+        _ => (),
+    }
+    s.place = ""
+    s.walk = "any"
+    s.sort = "any"
+    s.mood = "any"
+    s.roll()
+    // On a phone the choices above would hide it.
+    c.scroll_into_view(.Select("#pane-forge .parts"), web.ScrollIntoViewOptions { block: .Start })
+}
+
 /// One more of `f` in the fight.
 priv fn State.add_foe(mut s: State, f: book.Foe) {
     for i in 0..s.foes.len() {
@@ -859,6 +884,13 @@ priv fn State.land(mut s: State, a: Address, mut c: web.Cmds<Msg>) {
     }
     if s.home || s.here != id { s.enter(id, mut c) }
     if at.starts_with("land-") && s.land_at(at) { return }
+    if at.starts_with("generate-") && making_of(at[9..at.len()]) is .Some(what) {
+        // Back from a land to where there was none yet.
+        if what == Making.World { s.land = .None }
+        s.make(what, mut c)
+        s.show(.Tools(.Forge))
+        return
+    }
     match at {
         "notes" => s.show(.List),
         "timeline" => s.show_timeline(mut c),
@@ -868,8 +900,7 @@ priv fn State.land(mut s: State, a: Address, mut c: web.Cmds<Msg>) {
         "meanwhile" => s.start_moves(),
         "web" => s.show(.Web),
         "ask" => s.show(.Tools(.Ask)),
-        // Back from a land to where there was none yet.
-        "generate" => { s.land = .None; s.show(.Tools(.Forge)) },
+        "between" => s.show(.Between),
         _ => s.show(.Overview),
     }
 }
@@ -925,6 +956,7 @@ priv fn State.roll(mut s: State) {
             return
         },
         .Encounter => (),
+        .Name => { s.roll_names(); return },
         .Fight | .World => return,
         _ => {
             let what = make_of(s.making)
@@ -943,6 +975,8 @@ priv fn State.roll(mut s: State) {
 // ── The one place the state changes ──────────────────────────────────────────
 
 pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
+    // Whoever is going somewhere has seen enough of the opening screen.
+    if msg is .Go(_) || msg is .Open(_) || msg is .Enter(_) || msg is .Need(_) || msg is .Home { s.splash_over = true }
     match move msg {
         .Replied(id, result) => {
             let .Some(why) = s.claim(id) else { c.skip_draw(); return }
@@ -1006,6 +1040,7 @@ pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
             if !job.is_empty() { s.send(.Poll, web.Request.get("/api/ask/$job"), mut c) }
         },
 
+        .SkipSplash => s.splash_over = true,
         .Go(panel) => s.show(panel),
         .Home => { s.go_home(mut c); c.focus_target(.Select("#home")) },
         .Enter(id) => { s.enter(id, mut c); c.focus_target(.Select("#overview")) },
@@ -1477,16 +1512,8 @@ pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
             e.campaign = s.here.clone()
             s.send(.KeepMade, web.Request.post_json("/api/entries", e), mut c)
         },
-        .MeetStranger => {
-            s.making = .Person
-            s.place = ""
-            s.walk = "any"
-            s.held = []
-            s.show(.Tools(.Forge))
-            s.roll()
-            // On a phone the choices above would hide them.
-            c.scroll_into_view(.Select("#pane-forge .parts"), web.ScrollIntoViewOptions { block: .Start })
-        },
+        .MeetStranger => s.need(.Person, mut c),
+        .Need(what) => s.need(what, mut c),
         .Another(slot) => {
             let .Some(p) = s.person.clone() else { return }
             s.seed = s.seed.wrapping_add(0x9e37_79b9_7f4a_7c15)
