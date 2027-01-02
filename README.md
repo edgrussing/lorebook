@@ -47,7 +47,8 @@ by reading the text, and rolls encounters, items and plots out of them. Initiati
   one person or the whole land, and go back in from the region's page with **Look closer**.
 - **Nothing yet?** An empty notebook offers a one-shot or a whole campaign for your number of players and their level. You see
   what it is before you keep it, and then it's ordinary pages: scenes, people, maps, fights, a secret with clues and a page to
-  run the evening from.
+  run the evening from. Type an idea first if you have one. It knows a list of words, for trouble, places, people,
+  things and monsters, and tells you what it took and what it left. Your own AI, if you connect one, can use all of it.
 - **Random tables** of your own roll from the same page. Number the lines to make some likelier, and put the name of
   another table in {braces} to roll on that one too.
 - **Bring in notes** reads text or Markdown you already have and suggests what each part is. You check it before it's added.

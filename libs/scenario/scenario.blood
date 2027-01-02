@@ -17,6 +17,8 @@ pub struct Cast {
     pub town: str,
     /// Where it ends, such as "The Salt Cellars".
     pub place: str,
+    /// What everybody is after, such as "the silver crown". "" leaves it to luck.
+    pub thing: str = "",
 }
 
 pub struct Scene {
@@ -91,7 +93,8 @@ pub fn plan(seed: u64, cast: Cast, cases: Vec<str>, twists: Vec<str>) -> Scenari
     f.tag(case)
     f.tag(twist)
     // It's the same thing all evening.
-    f.name("thing", y.tell(mut rng, mut told, f, "{things}"))
+    let thing = y.tell(mut rng, mut told, f, "{things}")
+    f.name("thing", if cast.thing.is_empty() { thing } else { cast.thing.clone() })
     let title = y.tell(mut rng, mut told, f, "{$case.title}")
     let pitch = y.tell(mut rng, mut told, f, "{$case.pitch}")
     let ask = y.tell(mut rng, mut told, f, "{$case.ask}")

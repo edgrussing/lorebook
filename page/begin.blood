@@ -13,6 +13,12 @@ pub struct Beginning {
     /// The campaign it is on its way into, or "" for a new one. Nothing if it isn't on its way.
     pub going: Option<str> = .None,
     pub note: str = "",
+    /// What is in the box for an idea, and the idea that `made` was made from.
+    pub typed: str = "",
+    pub idea: str = "",
+    /// What an AI wrote for this seed and idea, or "". The fights can still change under it.
+    pub worded: str = "",
+    pub ai_note: Note = Note {},
 }
 
 /// Nobody plays with more than this.
@@ -34,9 +40,10 @@ pub fn State.begin_now(mut s: State) {
     if s.begin.seed == 0 || s.rules_asked || s.begin.going is .Some(_) { return }
     let levels: Vec<u64> = []
     for _i in 0..s.begin.players { levels.push(s.begin.level) }
-    let ask = book.BeginAsk { long: s.begin.long, seed: s.begin.seed, levels }
+    let ask = book.BeginAsk { long: s.begin.long, seed: s.begin.seed, levels, idea: s.begin.idea.clone() }
     let none = book.Rules {}
     let made = book.begin(ask, s.rules ?? none)
+    if !s.begin.worded.is_empty() { if made.reword(s.begin.worded) is .Some(m) { made = m } }
     s.begin.made = .Some(move made)
 }
 
@@ -44,7 +51,30 @@ pub fn State.begin_again(mut s: State) {
     if s.begin.going is .Some(_) { return }
     s.begin.seed = s.begin.seed.wrapping_add(0x9e37_79b9_7f4a_7c15)
     s.begin.note = ""
+    s.begin.worded = ""
+    s.begin.ai_note = Note {}
     s.begin_now()
+}
+
+/// Makes it again, from what is in the box now.
+pub fn State.begin_from(mut s: State) {
+    if s.begin.going is .Some(_) { return }
+    s.begin.idea = s.begin.typed.trim()
+    s.begin.worded = ""
+    s.begin.note = ""
+    s.begin.ai_note = Note {}
+    s.begin_now()
+}
+
+/// The AI's answer, if it is still what was asked for.
+pub fn State.begin_worded(mut s: State, seed: u64, idea: str, answer: str) {
+    let b = s.begin
+    if b.seed != seed || b.idea != idea || b.going is .Some(_) { return }
+    let .Some(m) = b.made else { return }
+    let .Some(new) = m.reword(answer) else { s.begin.ai_note = wrong("That didn't come back in a shape that fits, so this is still as it was. You can ask again."); return }
+    s.begin.worded = answer.clone()
+    s.begin.made = .Some(move new)
+    s.begin.ai_note = said("Your AI rewrote it around your idea. Read it through before you play it.")
 }
 
 pub fn State.begin_for(mut s: State, players: Option<u64>, level: Option<u64>) {
@@ -125,6 +155,40 @@ pub fn draw_begins(mut v: web.View<Msg>) {
     }
 }
 
+/// Something else is in the box than what this was made from.
+priv fn changed(b: Beginning) -> bool { b.typed.trim() != b.idea }
+
+/// A place for an idea, and what was made of it.
+priv fn draw_idea(s: State, mut v: web.View<Msg>) {
+    let b = s.begin
+    let busy = b.going is .Some(_)
+    v.el("label") { v => v.attr("for", "begin-idea"); v.text("Your idea, if you have one") }
+    v.field("begin-idea", "Your idea, if you have one", b.typed, kind: .Area, placeholder: "A haunted lighthouse, and a smuggler who owes the wrong people", attrs: [("id", "begin-idea"), ("rows", "2"), ("maxlength", "1000")]) { move t => .BeginIdea(t) }
+    if changed(b) {
+        v.div(class: "row") { v => v.button("begin-from", if b.typed.trim().is_empty() { "Make one without an idea" } else { "Make it from my idea" }, .BeginFrom, class: "btn gold", disabled: busy || b.made is .None) }
+        return
+    }
+    if b.idea.is_empty() { return }
+    let read = book.read_idea(b.idea)
+    let lines = read.lines(b.long)
+    v.section(key: "idea-read", label: "What it took from your idea", class: "idea-read") { v =>
+        if lines.is_empty() { v.p { v => v.text("It didn't recognize anything in that, so this one is made up as usual. Try naming a place, a person, a monster or a crime.") } } else {
+            v.p { v => v.el("b") { v => v.text("Taken from your idea") } }
+            v.ul { v => for i in 0..lines.len() { let key = "i$i"; v.li(key: key) { v => v.text(lines[i]) } } }
+        }
+        if !read.missed.is_empty() && b.worded.is_empty() { v.p(class: "note") { v => v.text("Not used: ${std.text.join(read.missed, ", ")}. It knows a list of words, and isn't an AI.") } }
+        if b.made is .Some(m) { if !m.absent.is_empty() { v.p(class: "note") { v => v.text("No fight with ${std.text.join(m.absent, ", ")}: nothing by that name fits this party.") } } }
+        let asking = s.asking is .Some(a) && a.errand is .Begin(_, _)
+        if s.has_ai() {
+            v.div(class: "row") { v =>
+                v.button("begin-ai", if asking { "Your AI is writing…" } else { "Have your AI write it around the whole idea" }, .BeginAi, class: "btn", disabled: busy || b.made is .None || s.asking is .Some(_))
+                if asking { v.button("begin-ai-stop", "Stop", .StopAsking, class: "btn quiet") }
+            }
+        } else if !s.demo { v.p(class: "note") { v => v.text("If you connect your own AI, under “What was that?”, it can use the whole idea.") } }
+        if b.ai_note.bad { draw_problem(b.ai_note.text, mut v) } else if !b.ai_note.text.is_empty() { v.p(class: "note", role: "status") { v => v.text(b.ai_note.text) } }
+    }
+}
+
 pub fn draw_begin(s: State, mut v: web.View<Msg>) {
     let b = s.begin
     let title = if b.long { "Generate a campaign" } else { "Generate a one-shot" }
@@ -147,6 +211,7 @@ pub fn draw_begin(s: State, mut v: web.View<Msg>) {
                 }
             }
         }
+        draw_idea(s, mut v)
         if b.made is .Some(m) {
             v.section(key: "begin-made", label: "What you get") { v =>
                 v.h3 { v => v.text(m.title) }
@@ -158,7 +223,7 @@ pub fn draw_begin(s: State, mut v: web.View<Msg>) {
         if !s.rules_note.is_empty() && s.rules is .None { v.p(class: "note") { v => v.text("The monsters couldn't be loaded, so the fights are left for you to fill in.") } }
         draw_problem(b.note, mut v)
         v.div(class: "row") { v =>
-            v.button("begin-keep", if busy { "Saving…" } else { "Start with this" }, .BeginKeep, class: "btn gold", disabled: busy || b.made is .None)
+            v.button("begin-keep", if busy { "Saving…" } else { "Start with this" }, .BeginKeep, class: if changed(b) { "btn" } else { "btn gold" }, disabled: busy || b.made is .None || changed(b))
             v.button("begin-again", "Another one", .BeginAgain, class: "btn", disabled: busy || b.made is .None)
             v.button("cancel", "Cancel", .Close(.Begin), class: "btn quiet")
         }

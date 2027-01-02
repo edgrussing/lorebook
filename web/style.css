@@ -101,6 +101,9 @@ h1.title{margin:0}
 .begin:hover{background:var(--bright)}
 .begin b{font:700 23px/1.15 var(--serif)}
 .begin small{font-size:15px;line-height:1.3}
+.idea-read{border-left:2px solid var(--gold);padding-left:14px;margin:14px 0 20px}
+.idea-read p,.idea-read ul{margin:0 0 8px;overflow-wrap:anywhere}
+.idea-read .row{margin:10px 0}
 .more{margin-bottom:30px}
 ::-webkit-search-cancel-button{filter:grayscale(1) brightness(1.6)}
 .names{display:flex;flex-wrap:wrap;gap:8px}

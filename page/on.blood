@@ -504,6 +504,10 @@ pub fn State.prompt(s: State, ask: book.Ask) -> Result<str, str> {
 }
 
 pub fn State.note_for(mut s: State, errand: Errand, move n: Note) {
+    if errand is .Begin(seed, idea) {
+        if s.begin.seed == seed && s.begin.idea == idea { s.begin.ai_note = move n }
+        return
+    }
     if errand is .Story(_) || errand is .Person(_, _) { s.forge_note = move n } else { s.ask_note = move n }
 }
 
@@ -551,6 +555,7 @@ pub fn State.take_answer(mut s: State, move text: str) {
             s.add_answer(q, text, about)
         },
         .Check(name) => s.add_answer("Checking $name", text, about),
+        .Begin(seed, idea) => s.begin_worded(seed, idea, text),
         .Person(p, held) => {
             let .Some(new) = p.written(text, held) else {
                 s.forge_note = wrong("That didn't come back in a shape that fits. It's under Ask, word for word.")
@@ -1285,6 +1290,9 @@ pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
         .AskBegin(long) => s.ask_begin(long, mut c),
         .BeginFor(players, level) => s.begin_for(if players > 0 { .Some(players) } else { .None }, if level > 0 { .Some(level) } else { .None }),
         .BeginAgain => s.begin_again(),
+        .BeginIdea(t) => s.begin.typed = move t,
+        .BeginFrom => s.begin_from(),
+        .BeginAi => s.begin_ai(mut c),
         .BeginKeep => s.begin_keep(mut c),
         .AskBring => {
             s.saves.hurry()

@@ -1,0 +1,94 @@
+namespace book
+
+test "an idea is taken apart" {
+    let x = read_idea("A haunted lighthouse and a smuggler who owes the wrong people")
+    assert x.cases == ["haunting"] && x.twists == ["debt"] && x.lair == "The Haunted Lighthouse"
+    assert x.people == [Role { what: "smuggler", part: "patron" }] && x.missed.is_empty()
+    let y = read_idea("The necromancer Vorth kidnapped Princess Elia. Wolves guard an abandoned mine near Dunmarch, and everyone wants the silver crown!")
+    assert y.cases == ["ransom"] && y.foes == ["wolf"] && y.lair == "The Abandoned Mine" && y.home == "Dunmarch" && y.thing == "the silver crown"
+    assert y.people == [Role { name: "Vorth", what: "necromancer", part: "culprit" }, Role { name: "Princess Elia", what: "princess", part: "victim" }]
+}
+
+test "names are told apart from words that start a sentence" {
+    let x = read_idea("Pirates attack. Mara Vell, a baker, wants her brother back. Hobb was murdered in the village of Low Ash.")
+    assert x.home == "Low Ash" && x.twists == ["kin"] && x.foes == ["pirate"]
+    assert x.people == [Role { name: "Mara Vell", what: "baker", part: "patron" }, Role { name: "Hobb", part: "victim" }]
+    assert read_idea("") == Idea {} && read_idea("  ,.! ").lines(false).is_empty()
+}
+
+test "what isn't understood is said" {
+    let x = read_idea("Steampunk pancakes and a murder")
+    assert x.cases == ["murder"] && x.missed == ["steampunk", "pancakes"]
+}
+
+const IDEA: str = "The necromancer Vorth kidnapped Princess Elia. Wolves guard an abandoned mine near Dunmarch, and everyone wants the silver crown."
+
+fn all_text(c: Campaign) -> str {
+    let out = ""
+    for e in c.entries { out.push("${e.name}\n${e.summary}\n${e.body}\n${e.detail("clues")}\n") }
+    out
+}
+
+test "an evening is made from the idea, and an idea that says nothing changes nothing" {
+    for seed in 0..6u64 {
+        let b = begin(BeginAsk { seed, levels: [3, 3, 3, 3], idea: IDEA }, gang())
+        sound(b)
+        let places: Vec<str> = []
+        let people: Vec<str> = []
+        let found = false
+        for e in b.camp.entries {
+            if e.kind == "place" { places.push(e.name.clone()) }
+            if e.kind == "npc" { people.push(e.name.clone()) }
+            if e.name == "Vorth" { assert e.summary.starts_with("Necromancer. ") && e.body.contains("who is behind it") }
+            if e.kind == "encounter" && e.body.contains("Wolf") { found = true }
+        }
+        assert places == ["Dunmarch", "The Abandoned Mine"] && people.contains("Vorth") && people.contains("Princess Elia") && found
+        assert b.absent.is_empty()
+        let plain = begin(BeginAsk { seed, levels: [3, 3, 3, 3] }, gang())
+        assert begin(BeginAsk { seed, levels: [3, 3, 3, 3], idea: "pancakes" }, gang()).camp == plain.camp
+    }
+}
+
+test "a campaign starts from the idea, and its villain is the one" {
+    for seed in 0..2u64 {
+        let b = begin(BeginAsk { long: true, seed, levels: [1, 1, 1], idea: IDEA }, gang())
+        sound(b)
+        assert b.camp.name == "Dunmarch" && b.title == "Dunmarch"
+        let names: Vec<str> = []
+        for e in b.camp.entries { names.push(e.name.clone()) }
+        assert names.contains("Vorth") && names.contains("Princess Elia") && names.contains("The Abandoned Mine") && names.contains("What Vorth is working toward")
+    }
+    let none = begin(BeginAsk { long: true, seed: 1, levels: [1], idea: "tarrasque and kraken" }, gang())
+    assert none.absent == ["kraken"]
+}
+
+test "an AI's answer goes wherever the pages have that text" {
+    let b = begin(BeginAsk { seed: 3, levels: [3, 3, 3] }, gang())
+    let ask = b.brief("A bakery at the end of the world")
+    assert ask.contains("A bakery at the end of the world") && ask.contains("[1] (title) ${b.title}")
+    let lines = "Here you go:\n"
+    for i in 0..b.pieces.len() {
+        let w = b.pieces[i].what
+        let say = if w.starts_with("name of the place") { "The Last Oven" } else if w.starts_with("name of who asks") { "Marta Crumb" } else if w == "name of the town" { "Endwick" } else if w.starts_with("name") { "Person${i} Smith" } else { "New text ${i}, says Marta. And more." }
+        lines.push("[${i + 1}] $say\n")
+    }
+    let .Some(x) = b.reword(lines) else { assert false; return }
+    sound(x)
+    let text = all_text(x.camp)
+    for p in b.pieces { if p.text.len() > 30 { assert !text.contains(p.text) } }
+    assert x.title == "New text 0, says Marta. And more." && text.contains("Marta Crumb") && text.contains("The Last Oven") && text.contains("Endwick")
+    assert !text.contains(b.pieces[0].text) && x.pieces.len() == b.pieces.len()
+    assert x.camp.entries.len() == b.camp.entries.len()
+    assert b.reword("I'd rather not.") is .None && b.reword("[1] Only this") is .None
+}
+
+test "who did it is the villain, and a comparison isn't anybody" {
+    let x = read_idea("My players are pirates hunting a sea witch named Morwen who stole the tide bell from Port Calder")
+    assert x.people == [Role { name: "Morwen", what: "witch", part: "culprit" }] && x.thing == "the tide bell" && x.home == "Port Calder"
+    assert x.foes.is_empty() && x.missed == ["pirates"]
+    let y = read_idea("Cult of the Drowned God kidnaps children in Saltmere")
+    assert y.group == "Cult of the Drowned God" && y.cases == ["ransom"] && y.people.is_empty() && y.home == "Saltmere"
+    sound(begin(BeginAsk { seed: 2, levels: [3], idea: "Cult of the Drowned God kidnaps children in Saltmere" }, gang()))
+    let z = read_idea("Something like Jaws but in a swamp")
+    assert z.people.is_empty() && z.lair == "The Swamp" && z.missed == ["jaws"]
+}
