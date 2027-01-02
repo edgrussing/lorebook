@@ -303,6 +303,7 @@ priv fn draw_open(s: State, mut v: web.View<Msg>) {
         .Prep => draw_prep(s, mut v),
         .Wrap => draw_wrap(s, mut v),
         .Moves => draw_moves(s, mut v),
+        .Clashes => draw_clashes(s, mut v),
         .Web => draw_web(s, mut v),
         .Between => draw_between(s, mut v),
         .Overview | .List | .Show => draw_overview(s, mut v),

@@ -1,0 +1,252 @@
+/// What the notes say two ways: an age, a pair of eyes, somebody who died and then held a conversation. It goes by
+/// plain patterns of words and would rather miss one than cry wolf, and it always shows both sides.
+namespace book
+
+/// A line, and the page it's on.
+@derive(Eq, Show)
+pub struct Quote { pub id: str, pub text: str }
+
+@derive(Eq, Show)
+pub struct Clash {
+    /// Whom or what it is about: an entry's id.
+    pub about: str,
+    /// What doesn't agree, such as "Mara Vell's eyes".
+    pub what: str,
+    pub first: Quote,
+    pub second: Quote,
+    /// The same for the same disagreement, so that it can be put to rest.
+    pub key: str,
+}
+
+/// Disagreements somebody has said are fine, one on each line.
+priv const SETTLED: str = "settled"
+
+priv const MOST_CLASHES: u64 = 30
+
+priv const COLORS: Vec<str> = [" blue ", " green emerald ", " brown hazel ", " gray grey silver white ", " black ", " red auburn copper ginger ", " blond blonde golden gold sandy fair ", " violet purple ", " amber yellow "]
+/// What can have a color, and what it is filed under.
+priv const LOOKS: Vec<(str, str)> = [("eyes", "eyes"), ("eyed", "eyes"), ("hair", "hair"), ("haired", "hair"), ("beard", "beard"), ("bearded", "beard")]
+/// Words that may stand between somebody and the color of their eyes.
+priv const LINKING: str = " s has had with was is a and his her their long short cold bright deep pale very thick sharp thin curly wild big kind tired "
+priv const ONLY_ONE: str = " mother father wife husband "
+priv const DOES: str = " said says told tells asked asks gave gives met meets sent sends walked walks came comes laughed laughs fought fights helped helps opened opens wrote writes attacked attacks arrived arrives warned warns offered offers agreed agrees refused refuses followed follows smiled smiles invited invites hired hires promised promises stole steals ran runs "
+
+/// A line with what the patterns need to know about it.
+priv struct Said { line: Line, by: u64, session: u64 }
+
+/// Something a line says about somebody. Two lines with the same `of` and `topic` and another `value` don't agree.
+priv struct Claim { of: u64, topic: str, value: str, at: u64 }
+
+priv fn upto(l: Line, at: u64) -> Option<Span> {
+    let out: Option<Span> = .None
+    for x in l.spans { if x.end <= at { out = .Some(x) } }
+    out
+}
+
+priv fn says_person(c: Campaign, of: u64) -> bool { of < c.entries.len() && (c.entries[of].kind == "npc" || c.entries[of].kind == "character") }
+
+/// Whom a fact at word `at` is about: the last one named before it, if only linking words are between them, or whoever
+/// the page is about if nobody was named.
+priv fn about_whom(c: Campaign, s: Said, at: u64) -> Option<u64> {
+    if upto(s.line, at) is .Some(x) {
+        for i in x.end..at { if !among(LINKING, s.line.words[i]) { return .None } }
+        return if says_person(c, x.of) { .Some(x.of) } else { .None }
+    }
+    if says_person(c, s.by) { .Some(s.by) } else { .None }
+}
+
+priv fn color_of(word: str) -> Option<u64> {
+    for i in 0..COLORS.len() { if among(COLORS[i], word) { return .Some(i) } }
+    .None
+}
+
+/// Whether the line is about another time.
+priv fn back_then(l: Line) -> bool {
+    for w in l.words { if among(" when once then ago used before until would could might maybe perhaps pretended dyed wig disguised claims claimed lied ", w) { return true } }
+    false
+}
+
+priv fn read_claims(c: Campaign, s: Said, at: u64, mut out: Vec<Claim>) {
+    let l = s.line
+    if back_then(l) { return }
+    for i in 0..l.words.len() {
+        let w = l.words[i]
+        // "67 years old", "67-year-old", "aged 67".
+        let years = std.num.parse_u64(w) ?? 0
+        if years > 0 && years < 2000 {
+            let old = (l.word(i + 1) == "years" || l.word(i + 1) == "year") && l.word(i + 2) == "old"
+            let aged = i > 0 && l.words[i - 1] == "aged"
+            if old || aged {
+                // On somebody's own page an age is theirs, unless the line names another person.
+                let who = about_whom(c, s, if aged { i - 1 } else { i })
+                if who is .None && says_person(c, s.by) {
+                    let others = false
+                    for x in l.spans { if x.of != s.by && says_person(c, x.of) { others = true } }
+                    if !others { who = .Some(s.by) }
+                }
+                if who is .Some(of) { out.push(Claim { of, topic: "age", value: "$years", at }) }
+            }
+        }
+        for k in LOOKS {
+            if k.0 != w || i == 0 { continue }
+            let .Some(color) = color_of(l.words[i - 1]) else { continue }
+            if about_whom(c, s, i - 1) is .Some(of) { out.push(Claim { of, topic: k.1.clone(), value: "$color", at }) }
+        }
+        // "born in Wexley".
+        let topic = if w == "born" && l.word(i + 1) == "in" { "birthplace" } else if (w == "lives" || w == "live") && l.word(i + 1) == "in" { "home" } else { "" }
+        if !topic.is_empty() && !l.hedged(i) {
+            for x in l.spans {
+                if x.at != i + 2 && !(x.at == i + 3 && l.word(i + 2) == "the") { continue }
+                if x.of >= c.entries.len() || c.entries[x.of].kind != "place" { continue }
+                if about_whom(c, s, i) is .Some(of) { out.push(Claim { of, topic: topic.clone(), value: c.entries[x.of].id.clone(), at }) }
+            }
+        }
+        // "Mara's mother is Oda", "Mara's mother Oda", "Oda is Mara's mother".
+        if among(ONLY_ONE, w) && i > 1 && l.words[i - 1] == "s" {
+            for x in l.spans {
+                if x.end != i - 1 || !says_person(c, x.of) { continue }
+                for y in l.spans {
+                    if y.of == x.of || !says_person(c, y.of) || l.word(y.end) == "s" { continue }
+                    let after = y.at == i + 1 || (y.at == i + 2 && among(" is was called named ", l.word(i + 1)))
+                    let ahead = y.end == x.at || (y.end + 1 == x.at && among(" is was ", l.word(y.end)))
+                    if after || ahead { out.push(Claim { of: x.of, topic: w.clone(), value: c.entries[y.of].id.clone(), at }) }
+                }
+            }
+        }
+    }
+    // "The Flood" in 1223, against the year on the event's own page.
+    for x in l.spans {
+        if x.of >= c.entries.len() || c.entries[x.of].kind != "event" { continue }
+        let n = if among(" in of ", l.word(x.end)) { x.end + 1 } else { x.end }
+        if l.word(n) == "year" || l.word(n) == "the" { n += 1 }
+        if n == x.end { continue }
+        if year_in(l.word(n)) is .Some(y) { out.push(Claim { of: x.of, topic: "year", value: "$y", at }) }
+    }
+}
+
+priv fn year_in(word: str) -> Option<u64> {
+    if word.len() < 3 || word.len() > 5 { return .None }
+    let n = std.num.parse_u64(word) ?? 0
+    if n >= 100 { .Some(n) } else { .None }
+}
+
+/// Whether two claims can both be so.
+priv fn agree(c: Campaign, a: Claim, b: Claim) -> bool {
+    if a.value == b.value { return true }
+    // A campaign can take a year or two.
+    if a.topic == "age" { return (std.num.parse_i64(a.value) ?? 0) - (std.num.parse_i64(b.value) ?? 0) <= 2 && (std.num.parse_i64(b.value) ?? 0) - (std.num.parse_i64(a.value) ?? 0) <= 2 }
+    // A village can be in a region.
+    if a.topic == "home" || a.topic == "birthplace" {
+        let .Some(i) = c.index_of(a.value) else { return true }
+        let .Some(k) = c.index_of(b.value) else { return true }
+        let m = c.entries[i]
+        let n = c.entries[k]
+        return std.text.lower(m.words()).contains(std.text.lower(n.name)) || std.text.lower(n.words()).contains(std.text.lower(m.name))
+    }
+    false
+}
+
+/// What doesn't agree and hasn't been settled.
+pub fn Campaign.clashes(c: Campaign) -> Vec<Clash> {
+    let names = names_for(c, [])
+    let all: Vec<Said> = []
+    for i in 0..c.entries.len() {
+        let e = c.entries[i]
+        // What is planned, rolled or handed out doesn't have to be true.
+        if e.trashed || among(" encounter rule table handout clock ", e.kind) { continue }
+        for text in recall.sentences("${e.summary}\n${e.body}") { all.push(Said { line: read_line(text, names), by: i, session: e.session }) }
+    }
+    let out: Vec<Clash> = []
+    let claims: Vec<Claim> = []
+    for i in 0..c.entries.len() {
+        let e = c.entries[i]
+        if e.trashed || e.kind != "event" { continue }
+        for w in mentions.words_of(e.date) { if year_in(w) is .Some(y) { claims.push(Claim { of: i, topic: "year", value: "$y", at: NOWHERE }) } }
+    }
+    for i in 0..all.len() { read_claims(c, all[i], i, mut claims) }
+    let first: Map<str, u64> = Map.new<str, u64>()
+    for i in 0..claims.len() {
+        let x = claims[i]
+        let slot = "${x.of} ${x.topic}"
+        if !first.contains(slot) { first.insert(slot, i); continue }
+        let k = first.get(slot) ?? i
+        let y = claims[k]
+        if agree(c, x, y) { continue }
+        let e = c.entries[x.of]
+        let what = if x.topic == "year" { "The year of ${e.name}" } else { "${e.name}'s ${x.topic}" }
+        note_clash(c, mut out, Clash { about: e.id.clone(), what, first: quoted(c, all, y), second: quoted(c, all, x), key: "${x.topic} ${y.value} ${x.value}" })
+    }
+    read_deaths(c, all, mut out)
+    out.truncate(MOST_CLASHES)
+    out
+}
+
+/// For a claim that comes from a date, and not from a line.
+priv const NOWHERE: u64 = 1_000_000_000
+
+priv fn quoted(c: Campaign, all: Vec<Said>, x: Claim) -> Quote {
+    if x.at == NOWHERE { return Quote { id: c.entries[x.of].id.clone(), text: "Its date is ${c.entries[x.of].date}." } }
+    quote_of(c, all[x.at])
+}
+
+priv fn quote_of(c: Campaign, s: Said) -> Quote { Quote { id: c.entries[s.by].id.clone(), text: s.line.text.clone() } }
+
+priv fn note_clash(c: Campaign, mut out: Vec<Clash>, move x: Clash) {
+    let .Some(i) = c.index_of(x.about) else { return }
+    for line in c.entries[i].detail(SETTLED).lines() { if line == x.key { return } }
+    for o in out { if o.about == x.about && o.key == x.key { return } }
+    out.push(move x)
+}
+
+/// Somebody the notes buried, whose page says they're alive, or who goes on talking in a later session.
+priv fn read_deaths(c: Campaign, all: Vec<Said>, mut out: Vec<Clash>) {
+    // With everybody's fate forgotten, each line tells what it says itself.
+    let blank = c.clone()
+    // Coming back only means something for the dead.
+    let gone = c.clone()
+    for e in mut blank.entries { if e.kind == "npc" || e.kind == "character" { e.status = "" } }
+    for e in mut gone.entries { if e.kind == "npc" || e.kind == "character" { e.status = "dead" } }
+    let fates: Vec<(u64, str, u64)> = []
+    for i in 0..all.len() {
+        if all[i].session == 0 { continue }
+        let hints: Vec<Hint> = []
+        read_fates(blank, all[i].line, mut hints)
+        let returns: Vec<Hint> = []
+        read_fates(gone, all[i].line, mut returns)
+        for h in returns { if h.to == "alive" || h.to == "active" { hints.push(h.clone()) } }
+        for h in hints { if c.index_of(h.id) is .Some(k) { if says_person(c, k) { fates.push((k, h.to.clone(), i)) } } }
+    }
+    for k in 0..c.entries.len() {
+        if !says_person(c, k) || c.entries[k].trashed { continue }
+        let died: Option<u64> = .None
+        for f in fates {
+            if f.0 != k { continue }
+            if f.1 != "dead" { if died is .Some(d) { if all[f.2].session >= all[d].session { died = .None } }; continue }
+            if died is .Some(d) { if all[d].session <= all[f.2].session { continue } }
+            died = .Some(f.2)
+        }
+        let .Some(d) = died else { continue }
+        // Coming back in an earlier page of the list still counts.
+        let back = false
+        for f in fates { if f.0 == k && f.1 != "dead" && all[f.2].session >= all[d].session { back = true } }
+        if back { continue }
+        let e = c.entries[k]
+        if e.status != "dead" {
+            note_clash(c, mut out, Clash { about: e.id.clone(), what: "Whether ${e.name} is dead", first: quote_of(c, all[d]), second: Quote { id: e.id.clone(), text: "Their page says: ${e.status}." }, key: "fate ${e.status}" })
+        }
+        for s in all {
+            if s.session <= all[d].session || s.line.spans.is_empty() || back_then(s.line) { continue }
+            let x = s.line.spans[0]
+            if x.of != k || x.at > 1 || !among(DOES, s.line.word(x.end)) || s.line.hedged(x.end) { continue }
+            note_clash(c, mut out, Clash { about: e.id.clone(), what: "${e.name}, after they died", first: quote_of(c, all[d]), second: quote_of(c, s), key: "after ${s.session}" })
+            break
+        }
+    }
+}
+
+/// It's fine as it is, and isn't brought up again.
+pub fn Entry.settle(mut e: Entry, key: str) {
+    let had = e.detail(SETTLED)
+    for line in had.lines() { if line == key { return } }
+    e.set_detail(SETTLED, if had.is_empty() { key.clone() } else { "$had\n$key" })
+}

@@ -125,13 +125,13 @@ priv fn read_line(text: str, names: Vec<(Vec<str>, u64, bool)>) -> Line {
     Line { text: text.clone(), words, spans }
 }
 
-priv fn Line.word(l: Line, i: u64) -> str { if i < l.words.len() { l.words[i].clone() } else { "" } }
+fn Line.word(l: Line, i: u64) -> str { if i < l.words.len() { l.words[i].clone() } else { "" } }
 
 /// "Mara's" something, rather than Mara.
 priv fn Line.owns(l: Line, x: Span) -> bool { l.word(x.end) == "s" }
 
 /// Whether word `at` only might have happened.
-priv fn Line.hedged(l: Line, at: u64) -> bool {
+fn Line.hedged(l: Line, at: u64) -> bool {
     let from = if at > 5 { at - 5 } else { 0 }
     for i in from..at { if among(HEDGES, l.words[i]) { return true } }
     false

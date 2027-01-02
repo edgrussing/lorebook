@@ -29,7 +29,7 @@ pub fn State.section(s: State) -> Section {
     match s.panel {
         .Overview | .Tools(.Forge) => .Need,
         .Web | .Tools(.Ask) => .Recall,
-        .Between | .Prep | .Wrap | .Moves => .Between,
+        .Between | .Prep | .Wrap | .Moves | .Clashes => .Between,
         .List | .Show => .Notes,
         .Write => if s.timeline { .Recall } else { .Notes },
     }

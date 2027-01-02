@@ -1,0 +1,70 @@
+namespace book
+
+fn tangle(lines: Vec<(u64, str)>) -> Campaign {
+    let c = Campaign { entries: [
+        Entry { id: "e1", kind: "npc", name: "Mara Vell", status: "alive", summary: "Innkeeper in Wexley, 41 years old.", body: "Green eyes, and a short temper." },
+        Entry { id: "e2", kind: "npc", name: "Corwen Ash", status: "alive" },
+        Entry { id: "e3", kind: "npc", name: "Oda Fenwick", status: "alive" },
+        Entry { id: "e4", kind: "place", name: "Wexley", summary: "A town in the Reach." },
+        Entry { id: "e5", kind: "place", name: "Ravenholt" },
+        Entry { id: "e6", kind: "place", name: "The Reach" },
+        Entry { id: "e7", kind: "event", name: "The Long Flood", date: "Year 1223" },
+    ] }
+    for l in lines { c.entries.push(Entry { id: "s${c.entries.len()}", kind: "session", name: "Session ${l.0}", session: l.0, body: l.1.clone() }) }
+    c
+}
+
+fn whats(c: Campaign) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in c.clashes() { out.push(x.what.clone()) }
+    out
+}
+
+test "what is said two ways is found, with both sides" {
+    for x in [
+        ("Mara has brown eyes and a limp.", "Mara Vell's eyes"),
+        ("Mara Vell, 60 years old, threw them out.", "Mara Vell's age"),
+        ("The Long Flood in 1240 took the bridge.", "The year of The Long Flood"),
+    ] {
+        let found = tangle([(3, x.0.clone())]).clashes()
+        assert found.len() == 1
+        assert found[0].what == x.1 && found[0].second.text == x.0 && found[0].first.text != x.0
+    }
+    assert whats(tangle([(1, "Corwen Ash was born in Wexley."), (4, "Corwen was born in Ravenholt.")])) == ["Corwen Ash's birthplace"]
+    assert whats(tangle([(1, "Corwen's mother is Oda."), (4, "Mara Vell is Corwen's mother.")])) == ["Corwen Ash's mother"]
+}
+
+test "the dead don't talk, unless they came back" {
+    let c = tangle([(2, "Corwen Ash died on the bridge."), (5, "Corwen Ash asked them for a favor.")])
+    assert whats(c) == ["Whether Corwen Ash is dead", "Corwen Ash, after they died"]
+    c.entries[1].status = "dead"
+    assert whats(c) == ["Corwen Ash, after they died"]
+    c.entries.push(Entry { id: "s9", kind: "session", name: "Session 4", session: 4, body: "Corwen Ash is alive." })
+    assert whats(c).is_empty()
+    // What happened before, and being talked about, are no trouble.
+    let quiet = tangle([(1, "Corwen Ash asked them for a favor."), (2, "Corwen Ash died on the bridge."), (5, "Mara talked about Corwen Ash. They buried Corwen Ash.")])
+    quiet.entries[1].status = "dead"
+    assert whats(quiet).is_empty()
+}
+
+test "it doesn't cry wolf" {
+    for x in [
+        "Mara met a man with brown eyes.", "Mara Vell is 42 years old now.", "Mara had brown eyes when she was disguised.", "A horse with brown eyes looked at Mara Vell.",
+        "When Mara was 12 years old, she ran away.", "Mara Vell has emerald eyes.", "Mara lives in Wexley. Mara lives in the Reach.", "The Long Flood in 1223 took the bridge.", "After the Long Flood, 400 people left.",
+        "Oda said that the sword is 900 years old.", "Mara's mother met Oda.",
+    ] { assert whats(tangle([(3, x.clone())])).is_empty() }
+}
+
+test "a made campaign agrees with itself" {
+    for seed in 0..6u64 { assert whats(begin(BeginAsk { long: seed < 2, seed, levels: [] }, Rules {}).camp).is_empty() }
+}
+
+test "what is fine stays settled, until it changes" {
+    let c = tangle([(3, "Mara has brown eyes and a limp.")])
+    let x = c.clashes()[0].clone()
+    let .Some(i) = c.index_of(x.about) else { assert false; return }
+    c.entries[i].settle(x.key)
+    assert c.clashes().is_empty() && !c.entries[i].words().contains(x.key)
+    c.entries[7].body = "Mara has blue eyes and a limp."
+    assert c.clashes().len() == 1
+}

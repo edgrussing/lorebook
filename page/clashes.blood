@@ -1,0 +1,55 @@
+/// What the notes say two ways, with both sides and a way to put it right.
+namespace page
+
+pub fn State.look_for_clashes(mut s: State) {
+    s.show(.Clashes)
+    s.clashes = s.shelf.campaign(s.here).clashes()
+}
+
+/// Both are fine. It isn't brought up again.
+pub fn State.settle_clash(mut s: State, i: u64, mut c: web.Cmds<Msg>) {
+    if i >= s.clashes.len() { return }
+    let x = s.clashes[i].clone()
+    let _gone = s.clashes.remove(i) catch { _ => x.clone() }
+    let .Some(at) = s.shelf.index_of(x.about) else { return }
+    s.shelf.entries[at].settle(x.key)
+    s.saves.touch(x.about)
+    s.saves.hurry()
+    s.keep_copy(mut c)
+    s.reread()
+}
+
+pub fn draw_clashes(s: State, mut v: web.View<Msg>) {
+    v.div(key: "clashes", id: "clashes", class: "page scroll") { v =>
+        v.button("to-between", "‹ Between games", .Go(.Between), class: "link")
+        v.h2 { v => v.text("Does it add up?") }
+        v.p { v => v.text("Things your notes say two ways: ages, looks, family, where somebody lives, what year it was, and the dead who go on talking.") }
+        if s.clashes.is_empty() {
+            v.p(class: "note", role: "status") { v => v.text("Nothing found. It looks for patterns of words, so it can miss things.") }
+            return
+        }
+        v.p(class: "note", role: "status") { v => v.text("Found ${counted(s.clashes.len(), "thing", "things")}. It looks for patterns of words, so some of these may be fine.") }
+        v.ul(class: "moves") { v =>
+            for i in 0..s.clashes.len() {
+                let x = s.clashes[i]
+                let key = "${x.about} ${x.key}"
+                v.li(key: key) { v =>
+                    v.div(class: "move-head") { v =>
+                        v.el("b") { v => v.text(x.what) }
+                        v.button("settle", "Both are fine", .SettleClash(i), class: "link")
+                    }
+                    draw_side(s, "first", x.first, mut v)
+                    draw_side(s, "second", x.second, mut v)
+                }
+            }
+        }
+    }
+}
+
+/// One side, which opens the page it is on.
+priv fn draw_side(s: State, key: str, q: book.Quote, mut v: web.View<Msg>) {
+    v.button_with(key, .Open(q.id.clone()), class: "ref") { v =>
+        v.text(book.clip(q.text, 220))
+        v.small { v => v.text(s.campaign.called(q.id)) }
+    }
+}

@@ -36,6 +36,8 @@ by reading the text, and rolls encounters, items and plots out of them. Initiati
 - **Meanwhile…** suggests what factions and villains did between two sessions, from your clocks, their relationships and
   what just happened, and what the party may notice of it. Change, reroll or drop each one. What you keep goes on the
   timeline.
+- **Does it add up?** lists what your notes say two ways: somebody's age, looks, family or home, the year of an event, and
+  the dead who go on talking. It shows both lines, and you can say that both are fine. It goes by patterns of words.
 - **Handouts** are letters and pictures for the players. Show one on the screen with nothing else around it, or save it as a
   file to send. Players have no login of their own.
 - **I need…** rolls scenes, fights, people, maps, items, treasure, loot by the rules, taverns, rumors and villain plots. A person comes with a face, a

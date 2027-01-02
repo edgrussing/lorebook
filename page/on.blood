@@ -211,6 +211,7 @@ priv fn State.leave_behind(mut s: State) {
     s.wrap_note = Note {}
     s.moves = []
     s.moves_note = Note {}
+    s.clashes = []
 }
 
 pub fn State.open(mut s: State, id: str) {
@@ -288,6 +289,7 @@ priv fn State.page_title(s: State) -> str {
         .Prep => "Prepare",
         .Wrap => "Wrap up",
         .Moves => "Meanwhile",
+        .Clashes => "Does it add up?",
         .Web => "Relationships",
         .Tools(side) => if side == Side.Ask { "What was that?" } else { need_of(s.making) },
     }
@@ -904,6 +906,7 @@ priv fn State.land(mut s: State, a: Address, mut c: web.Cmds<Msg>) {
         "prep" => s.show(.Prep),
         "wrap" => s.show(.Wrap),
         "meanwhile" => s.start_moves(),
+        "add-up" => s.look_for_clashes(),
         "web" => s.show(.Web),
         "ask" => s.show(.Tools(.Ask)),
         "between" => s.show(.Between),
@@ -1253,6 +1256,8 @@ pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
             c.focus_target(.Select("#jot"))
         },
         .AskMoves => s.start_moves(),
+        .AskClashes => s.look_for_clashes(),
+        .SettleClash(i) => s.settle_clash(i, mut c),
         .RollMoves => s.roll_moves(),
         .OtherMove(i) => s.other_move(i),
         .MoveWant(i, want) => if i < s.moves.len() { s.moves[i].want = want },
