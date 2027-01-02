@@ -33,6 +33,7 @@ pub fn State.whereabouts(s: State) -> Address {
         .Prep => "prep",
         .Wrap => "wrap",
         .Moves => "meanwhile",
+        .Clashes => "add-up",
         .Web => "web",
         .Tools(.Ask) => "ask",
         .Tools(.Forge) => if s.making == Making.World && s.land is .Some(l) { l.address() } else { "generate-${word_of(s.making)}" },

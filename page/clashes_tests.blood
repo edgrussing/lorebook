@@ -1,0 +1,34 @@
+namespace page
+
+test "what doesn't add up shows both sides, and can be settled" {
+    let shelf = book.Shelf {
+        campaigns: [book.Title { id: "c1", name: "Test" }, book.Title { id: "c2", name: "Other" }],
+        next_id: 5,
+        entries: [
+            book.Entry { id: "e1", kind: "npc", name: "Mara Vell", campaign: "c1", status: "alive", body: "Mara has green eyes.", rev: 1 },
+            book.Entry { id: "e2", kind: "session", name: "Session 1", campaign: "c1", session: 1, body: "Mara Vell has brown eyes.", rev: 1 },
+        ],
+    }
+    let t = web.TestApp.new(app(), ())?
+    t.reply_json(t.pending_fetches()[0].0, 200, book.Notebook { shelf, claude: false })
+    t.send(.Enter("c1"))
+    t.send(.Go(.Between))
+    assert t.render_html().contains("Does it add up?")
+    t.send(.AskClashes)
+    let html = t.render_html()
+    assert html.contains("Mara Vell&#39;s eyes") || html.contains("Mara Vell's eyes")
+    assert html.contains("Mara has green eyes.") && html.contains("Mara Vell has brown eyes.")
+    t.send(.SettleClash(7))
+    assert t.state().clashes.len() == 1
+    t.send(.SettleClash(0))
+    assert t.render_html().contains("Nothing found.")
+    // It is saved, and stays settled when asked again.
+    let saves: Vec<str> = []
+    for f in t.pending_fetches() { if text_of(f.1).contains("settled") { saves.push(f.1.url.clone()) } }
+    assert saves.len() == 1
+    t.send(.AskClashes)
+    assert t.state().clashes.is_empty()
+    t.send(.Enter("c2"))
+    t.send(.AskClashes)
+    assert t.state().clashes.is_empty()
+}
