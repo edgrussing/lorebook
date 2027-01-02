@@ -102,9 +102,9 @@ priv fn font(req: http.Request) -> http.Response needs { std.sys.Fs } {
     file("fonts/$name", "font/woff2")
 }
 
-/// The woodcuts that web/style.css puts around the page. They are with the icons because the demo may load pictures from there.
+/// The pictures that web/style.css puts around the page. They are with the icons because the demo may load pictures from there.
 const ART: Vec<str> = [
-    "wyvern", "cockatrice", "coil", "trees", "knot", "compass", "tiles",
+    "dragon", "story", "people", "world", "knot", "compass", "tiles",
     "person", "name", "fight", "tavern", "rumor", "scene", "map", "treasure", "item", "plot", "land",
 ]
 
@@ -113,12 +113,12 @@ priv fn is_art(name: str) -> bool {
     false
 }
 
-test "only the woodcuts we have are served as art" {
-    assert(is_art("art-wyvern.webp"))
+test "only the pictures we have are served as art" {
+    assert(is_art("art-dragon.webp"))
     assert(is_art("art-knot.webp"))
     assert(!is_art("art-nobody.webp"))
     assert(!is_art("../style.css"))
-    assert(!is_art("art-wyvern.webp/../../data"))
+    assert(!is_art("art-dragon.webp/../../data"))
 }
 
 priv fn icon(name: str) -> http.Response needs { std.sys.Fs } {

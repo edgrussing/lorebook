@@ -1,34 +1,16 @@
-The woodcuts (art-*.webp)
+The pictures (art-*.webp)
 
-They are cut out of page scans in the Biodiversity Heritage Library, which marks these books as public domain.
-Use them freely. LICENSE.txt in this folder is about the logo and doesn't apply to them.
+Every picture here except art-knot was made by AI, not drawn by a person: with ElevenLabs Image & Video
+(model gpt-image-2.5-sunburst), in January 2027, for Lorebook. They were then cut out and made smaller.
+They are not covered by this repository's MIT license. Their use is subject to the terms of ElevenLabs
+(https://elevenlabs.io/terms-of-use and https://elevenlabs.io/image-and-video-terms) and of the maker of the model.
 
-Ulisse Aldrovandi, Serpentum et draconum historiae libri duo, Bologna 1640.
+  art-person, name, fight, tavern, rumor, scene, map, treasure, item, plot, land    what each generator makes
+  art-tiles                    details of those, side by side, in the order of --at in web/style.css
+  art-dragon                   the opening screen, "I need..." and an empty notebook
+  art-story, people, world     the three kinds of notes
+  art-compass                  under every map
+
+art-knot is an ornament from Ulisse Aldrovandi, Serpentum et draconum historiae libri duo, Bologna 1640, scan 329,
 Smithsonian Libraries and Archives, https://www.biodiversitylibrary.org/item/130554
-  art-wyvern      scan 438
-  art-cockatrice  scan 80
-  art-coil        scan 316
-  art-knot        scan 329
-
-Ulisse Aldrovandi, Monstrorum historia, Bologna 1642.
-Smithsonian Libraries and Archives, https://www.biodiversitylibrary.org/item/250678
-  art-trees       scan 679
-
-Olaus Magnus, Historiae de gentibus septentrionalibus, Antwerp, about 1557.
-Smithsonian Libraries and Archives, https://www.biodiversitylibrary.org/item/131048
-  art-person      scan 185
-  art-name        scan 96
-  art-fight       scan 218
-  art-tavern      scan 391
-  art-rumor       scan 401
-  art-scene       scan 416
-  art-map         scan 120
-  art-treasure    scan 580
-  art-item        scan 255
-  art-plot        scan 170
-  art-land        scan 130
-  art-tiles       details of these, and of the compass
-
-Georgius Agricola, De re metallica, Basel 1556.
-University of California Libraries, https://www.biodiversitylibrary.org/item/73703
-  art-compass     scan 125, a detail
+The library marks that book as public domain.
