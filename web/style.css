@@ -1,7 +1,7 @@
 /* Deep petrol, so that it is easy on the eyes in a dim room without being black. Gold is for the one thing to press.
    The three parts of the notes have a color each, and it means the same everywhere. */
 :root{
-  --night:#14272b; --panel:#1a3136; --field:#0f1f22; --lift:#264349; --line:#2f4e54; --edge:#668a8e;
+  --night:#14272b; --panel:#1a3136; --field:#0f1f22; --lift:#264349; --line:#2f4e54; --edge:#6f9599;
   --text:#f4f1e6; --soft:#cfdad6; --dim:#a3b8b6; --gold:#f0b64b; --bright:#f8c96e; --on-gold:#1d1606; --alarm:#ff9d8a;
   --story:#8fc7f2; --people:#cfb0f5; --world:#a5d88f;
   --sans:'Alegreya Sans',system-ui,sans-serif; --serif:'Alegreya',Georgia,serif; --map:'Cormorant Garamond',Georgia,serif;
@@ -128,9 +128,9 @@ h1.title{margin:0}
 .link{display:inline-flex;align-items:center;min-height:44px;background:none;border:0;padding:6px 0;text-align:left;color:var(--dim);text-decoration:underline;text-underline-offset:3px}
 .link:hover{color:var(--text)}
 label{display:block;font-size:15px;color:var(--dim);margin-bottom:12px}
-input,select,textarea{display:block;width:100%;margin-top:4px;background:var(--field);border:1px solid #5a7b80;border-radius:4px;padding:8px 10px;color:var(--text);font-size:16px;min-height:44px}
+input,select,textarea{display:block;width:100%;margin-top:4px;background:var(--field);border:1px solid var(--edge);border-radius:4px;padding:8px 10px;color:var(--text);font-size:16px;min-height:44px}
 input:focus,select:focus,textarea:focus{border-color:var(--gold)}
-::placeholder{color:#8fa5a3}
+::placeholder{color:#9bb0ae}
 textarea{resize:vertical;line-height:1.6}
 .fields{display:flex;gap:12px}
 .fields label{flex:1;min-width:0}
@@ -348,7 +348,7 @@ summary:hover{color:var(--text)}
 .web path.tip{fill:currentColor;stroke:none}
 .warm{color:var(--gold)}
 .cold{color:var(--alarm)}
-.even{color:#8fa5a3}
+.even{color:#9bb0ae}
 .web .knot{cursor:pointer}
 .web .party{cursor:default}
 .web circle{fill:var(--text)}
