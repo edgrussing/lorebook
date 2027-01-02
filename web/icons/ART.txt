@@ -1,0 +1,16 @@
+The woodcuts (art-*.webp)
+
+They are cut out of page scans in the Biodiversity Heritage Library, which marks both books as public domain.
+Use them freely. LICENSE.txt in this folder is about the logo and doesn't apply to them.
+
+Ulisse Aldrovandi, Serpentum et draconum historiae libri duo, Bologna 1640.
+Smithsonian Libraries and Archives, https://www.biodiversitylibrary.org/item/130554
+  art-wyvern      scan 438
+  art-serpent     scan 437
+  art-cockatrice  scan 80
+  art-coil        scan 316
+  art-knot        scan 329
+
+Ulisse Aldrovandi, Monstrorum historia, Bologna 1642.
+Smithsonian Libraries and Archives, https://www.biodiversitylibrary.org/item/250678
+  art-trees       scan 679
