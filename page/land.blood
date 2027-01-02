@@ -112,7 +112,7 @@ pub fn draw_world(s: State, mut v: web.View<Msg>) {
             }
         }
         v.p(class: "note") { v => v.text("A whole land from one number: its towns, who runs them, 120 years of history in which one thing leads to another, and the people it left behind. Nothing goes into your notes until you keep it.") }
-        v.button("grow", if s.land is .Some(_) { "Grow another land" } else { "Grow a land" }, .GrowLand, class: "btn gold wide")
+        v.button("grow", if s.land is .Some(_) { "Grow another land" } else { "Grow a land" }, .GrowLand, class: if s.land is .Some(_) { "btn wide" } else { "btn gold wide" })
         v.div(class: "land-go") { v => v.form("land-go", "", { move _f => .GoLand }) { v =>
             v.field("land-number", "Or open land number", s.land_number, inputmode: "numeric", autocomplete: "off", placeholder: "Or type a land's number", attrs: [("maxlength", "10")]) { move t => .LandNumber(t) }
             v.submit("Open", class: "btn")

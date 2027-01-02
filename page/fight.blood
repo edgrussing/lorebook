@@ -206,7 +206,6 @@ pub fn hard_of(key: str) -> tabletop.Difficulty {
 /// An encounter built from monsters: who is in it, and how hard that is for the party.
 pub fn draw_fight(s: State, mut v: web.View<Msg>) {
     v.div(key: "fight", class: "by-rules first") { v =>
-        v.p(class: "note") { v => v.text("Pick monsters by challenge rating and see how hard the fight is for your party, or have Lorebook choose.") }
         let .Some(r) = s.rules else { draw_wait(s, "Open the monsters", mut v); return }
         let levels = s.party_levels()
         v.div(class: "fields") { v =>
@@ -215,12 +214,6 @@ pub fn draw_fight(s: State, mut v: web.View<Msg>) {
                 let shown = if s.levels is .Some(t) { t.clone() } else { book.levels_text(levels) }
                 v.field("levels", "", shown, autocomplete: "off", inputmode: "numeric", placeholder: "4, 4, 5") { move t => .Levels(t) }
             }
-        }
-        if levels.is_empty() { v.p(class: "note") { v => v.text("Type a level for each character. Lorebook fills them in by itself once the characters have sheets.") } }
-        draw_foes(s, levels, mut v)
-        v.h3 { v => v.text("Add monsters") }
-        draw_hunt(s, true, mut v)
-        v.div(class: "suggest") { v =>
             v.label { v =>
                 v.text("How hard ")
                 v.select(key: "hard") { v =>
@@ -228,9 +221,17 @@ pub fn draw_fight(s: State, mut v: web.View<Msg>) {
                     for h in HARD { v.option(h.1, h.2, h.0 == s.hard) }
                 }
             }
-            v.button("suggest", if s.foes.is_empty() { "Choose for me" } else { "Choose others for me" }, .Suggest, class: "btn", disabled: levels.is_empty())
         }
+        if levels.is_empty() { v.p(class: "note") { v => v.text("Type a level for each character. Lorebook fills them in by itself once the characters have sheets.") } }
+        draw_foes(s, levels, mut v)
+        v.h3 { v => v.text("Add monsters") }
+        draw_hunt(s, true, mut v)
         draw_beasts(s, r, s.campaign.beasts(), "Add", { f => if f.id.is_empty() { .AddFoe(f.name.clone()) } else { .AddOwn(f.id.clone()) } }, mut v)
+        let some = !s.foes.is_empty()
+        v.div(key: "deal", class: "deal") { v =>
+            v.button("suggest", if some { "Choose others" } else { "Choose for me" }, .Suggest, class: if some { "btn" } else { "btn gold" }, disabled: levels.is_empty())
+            if some { v.button("keep-fight", "Keep it in the notebook", .KeepFight, class: "btn gold") }
+        }
     }
 }
 
@@ -258,7 +259,6 @@ priv fn draw_foes(s: State, levels: Vec<u64>, mut v: web.View<Msg>) {
             if !levels.is_empty() { v.text(", ${m.xp} XP. A moderate fight for them is up to ${tabletop.budget(levels, .Moderate)}, and a high one up to ${tabletop.budget(levels, .High)}.") }
         }
         for w in m.warnings { v.p(key: w, class: "note") { v => v.text(w) } }
-        v.button("keep-fight", "Keep this encounter in the notebook", .KeepFight, class: "btn gold wide")
         if s.encounter is .Some(enc) { v.button("to-encounter", "Put it in “${enc.title}” instead", .Make(.Encounter), class: "btn quiet wide") }
     }
 }

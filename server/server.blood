@@ -63,6 +63,7 @@ priv fn front() -> http.Response needs { std.sys.Fs } {
         icons: web.Icons { png32: "/icons/32.png", apple: "/icons/180.png" },
         styles: ["/fonts/fonts.css", "/style.css"],
         more: [
+            web.Head.Tag { kind: "meta", attrs: [("name", "theme-color"), ("content", "#1a3136")] },
             web.Head.Tag { kind: "link", attrs: [("rel", "icon"), ("type", "image/png"), ("sizes", "192x192"), ("href", "/icons/192.png")] },
             web.Head.Tag.script(web.runtime.boot_url()),
         ],

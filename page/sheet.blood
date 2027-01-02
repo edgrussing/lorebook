@@ -94,7 +94,7 @@ priv fn draw_sheet_view(s: State, x: tabletop.Sheet, mut v: web.View<Msg>) {
         let about: Vec<str> = []
         for t in [book.sheet_line(x), x.background.clone(), x.alignment.clone()] { if !t.is_empty() { about.push(t.clone()) } }
         if x.xp > 0 { about.push("${x.xp} XP") }
-        if !about.is_empty() { v.p(class: "who-line") { v => v.text(std.text.join(about, " · ")) } }
+        if !about.is_empty() { v.p(class: "who-line") { v => v.text(std.text.join(about, ", ")) } }
         v.ul(class: "scores") { v =>
             for a in tabletop.ABILITIES {
                 v.li(key: a.short()) { v =>

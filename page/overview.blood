@@ -77,6 +77,11 @@ pub fn draw_menu(s: State, phone: bool, mut v: web.View<Msg>) {
 
 // ── The overview ─────────────────────────────────────────────────────────────
 
+/// The color a kind goes by everywhere: one for each part of the notes.
+pub fn hue_of(kind: str) -> str {
+    match region_of(kind) { "Story" => "in-story", "People" => "in-people", _ => "in-world" }
+}
+
 /// Where a campaign opens: what is needed at the table, and then the game that is going on.
 pub fn draw_overview(s: State, mut v: web.View<Msg>) {
     let empty = s.is_empty()
@@ -93,6 +98,7 @@ pub fn draw_overview(s: State, mut v: web.View<Msg>) {
         draw_needs(s, mut v)
         if !empty {
             draw_latest(s, mut v)
+            draw_own_tables(s, mut v)
             draw_party(s, mut v)
             draw_open_ends(s.campaign, mut v)
         }
@@ -124,7 +130,7 @@ priv fn draw_latest(s: State, mut v: web.View<Msg>) {
     v.section(key: "latest", label: "Latest session") { v =>
         v.div(class: "home-head") { v =>
             v.h3 { v => v.text("Latest session") }
-            v.button("next-session", "Write up session ${c.latest_session() + 1}", .AskNew("session", ""), class: "btn gold")
+            v.button("next-session", "Write up session ${c.latest_session() + 1}", .AskNew("session", ""), class: "btn")
         }
         if latest is .Some(i) { draw_card(c.entries[i], mut v); draw_jot(s, c.entries[i].name, mut v) } else { v.p(class: "note") { v => v.text("No sessions written up yet.") } }
     }

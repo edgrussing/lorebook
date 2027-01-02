@@ -6,16 +6,16 @@ pub struct Need { pub what: Making, pub name: str, pub gives: str }
 
 /// The order they are offered in: what comes up most at the table first. A new generator belongs in here.
 pub const NEEDS: Vec<Need> = [
-    Need { what: .Person, name: "A person", gives: "Who did they just meet?" },
+    Need { what: .Person, name: "A person", gives: "Somebody they just met" },
     Need { what: .Name, name: "A name", gives: "People, towns and inns" },
-    Need { what: .Fight, name: "A fight", gives: "Monsters that fit the party" },
+    Need { what: .Fight, name: "A fight", gives: "Fits the party" },
     Need { what: .Tavern, name: "A tavern", gives: "And who is in it" },
     Need { what: .Rumor, name: "A rumor", gives: "And whether it's true" },
     Need { what: .Encounter, name: "A scene", gives: "Something happens" },
-    Need { what: .Map, name: "A map", gives: "Dungeon, town or region" },
+    Need { what: .Map, name: "A map", gives: "Dungeon, town, region" },
     Need { what: .Treasure, name: "Treasure", gives: "Loot, and its trouble" },
-    Need { what: .Item, name: "An item", gives: "With a power and a past" },
-    Need { what: .Plot, name: "A plot", gives: "Somebody wants something" },
+    Need { what: .Item, name: "An item", gives: "A power and a past" },
+    Need { what: .Plot, name: "A plot", gives: "A scheme in motion" },
     Need { what: .World, name: "A whole land", gives: "Towns, people, history" },
 ]
 
@@ -97,7 +97,8 @@ pub fn draw_needs(s: State, mut v: web.View<Msg>) {
         v.div(class: "needs") { v =>
             for n in NEEDS {
                 let key = "need-${word_of(n.what)}"
-                v.button_with(key, .Need(n.what), class: "need") { v =>
+                let class = "need ${hue(n.what)}"
+                v.button_with(key, .Need(n.what), class: class) { v =>
                     v.el("b") { v => v.text(n.name) }
                     v.small { v => v.text(n.gives) }
                 }
@@ -106,9 +107,24 @@ pub fn draw_needs(s: State, mut v: web.View<Msg>) {
         let last = s.last_roll()
         if !last.is_empty() { v.button("last-roll", "Back to $last", .Go(.Tools(.Forge)), class: "link") }
     }
+}
+
+/// The color of the part of the notes that it is kept in.
+priv fn hue(m: Making) -> str {
+    match m {
+        .Person => "in-people",
+        .Tavern | .Map | .Treasure | .Item | .World => "in-world",
+        .Fight | .Rumor | .Encounter | .Plot => "in-story",
+        .Name => "in-people",
+    }
+}
+
+/// The campaign's own tables, or the way to a first one.
+pub fn draw_own_tables(s: State, mut v: web.View<Msg>) {
     for e in s.campaign.entries {
         if e.kind == "table" && !e.trashed { draw_tables(s, mut v); return }
     }
+    v.button("first-table", "Make a random table of your own", .AskNew("table", ""), class: "link")
 }
 
 priv fn draw_name_list(title: str, kind: str, names: Vec<str>, mut v: web.View<Msg>) {
@@ -123,11 +139,11 @@ priv fn draw_name_list(title: str, kind: str, names: Vec<str>, mut v: web.View<M
 
 pub fn draw_names(s: State, mut v: web.View<Msg>) {
     v.div(key: "names") { v =>
+        v.p(class: "note") { v => v.text("Choose one to add it to your notes.") }
         draw_name_list("People", "npc", s.names.people, mut v)
         draw_name_list("Towns", "place", s.names.towns, mut v)
         draw_name_list("Inns", "place", s.names.inns, mut v)
-        v.p(class: "note") { v => v.text("None of these are in your notes yet. Choose one to add it.") }
-        v.button("roll", "More names", .Roll, class: "btn gold wide")
+        draw_deal("More names", false, "", .Roll, mut v)
     }
 }
 

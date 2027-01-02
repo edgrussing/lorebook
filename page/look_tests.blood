@@ -1,0 +1,45 @@
+namespace page
+
+/// Whether `b` is somewhere after the last `a`.
+fn comes_after(html: str, a: str, b: str) -> bool {
+    let parts = html.split(a)
+    parts.len() > 1 && parts[parts.len() - 1].contains(b)
+}
+
+test "a page shows its notes before what is set up once, and says who is dead" {
+    let c = two_campaigns()?
+    c.add(book.Entry { kind: "npc", name: "Old Tam", campaign: "c1", status: "dead", body: "Rang the bell." })?
+    c.add(book.Entry { kind: "npc", name: "Wick", campaign: "c1", status: "alive", body: "Counts." })?
+    let tam = c.entries[c.entries.len() - 2].id.clone()
+    let wick = c.entries[c.entries.len() - 1].id.clone()
+    let t = opened(c)?
+    t.send(.Enter("c1"))
+    t.send(.Open(tam))
+    let html = t.render_html()
+    assert html.contains("Person, dead")
+    assert comes_after(html, "Rang the bell.", "Also called") && !comes_after(html, "Also called", "Rang the bell.")
+    t.send(.Open(wick))
+    assert !t.render_html().contains("Person, alive") && !t.render_html().contains("Person, dead")
+}
+
+test "what was made is kept from one place, and there is nothing to keep before that" {
+    let t = opened(full()?)?
+    t.send(.Enter("c1"))
+    press(mut t, .Name)
+    assert !t.render_html().contains("Keep it in the notebook")
+    for m in [Making.Person, .Tavern, .Encounter, .Map] {
+        press(mut t, m)
+        assert t.render_html().split("Keep it in the notebook").len() == 2
+    }
+}
+
+test "a campaign without tables is offered a first one, and one with tables isn't" {
+    let c = full()?
+    let t = opened(c)?
+    t.send(.Enter("c1"))
+    assert t.render_html().contains("Make a random table of your own")
+    c.add(book.Entry { kind: "table", name: "Weather", campaign: "c1", body: "Fog" })?
+    let u = opened(c)?
+    u.send(.Enter("c1"))
+    assert !u.render_html().contains("Make a random table of your own") && u.render_html().contains("Your own tables")
+}

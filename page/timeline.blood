@@ -78,7 +78,7 @@ priv fn draw_when(c: book.Campaign, e: book.Entry, mut v: web.View<Msg>) {
     if e.date.is_empty() { return }
     let parts: Vec<str> = [e.date.clone()]
     if c.almanac.read(e.date, 0) is .Some(d) { for o in c.omens(d) { parts.push(o.clone()) } }
-    v.span(class: "when") { v => v.text(std.text.join(parts, " · ")) }
+    v.span(class: "when") { v => v.text(std.text.join(parts, ", ")) }
 }
 
 /// A character's note is mostly called "Session 3", which says little under session 3.
