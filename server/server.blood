@@ -63,7 +63,7 @@ priv fn front() -> http.Response needs { std.sys.Fs } {
         icons: web.Icons { png32: "/icons/32.png", apple: "/icons/180.png" },
         styles: ["/fonts/fonts.css", "/style.css"],
         more: [
-            web.Head.Tag { kind: "meta", attrs: [("name", "theme-color"), ("content", "#1a3136")] },
+            web.Head.Tag { kind: "meta", attrs: [("name", "theme-color"), ("content", "#1b1716")] },
             web.Head.Tag { kind: "link", attrs: [("rel", "icon"), ("type", "image/png"), ("sizes", "192x192"), ("href", "/icons/192.png")] },
             web.Head.Tag.script(web.runtime.boot_url()),
         ],
@@ -102,7 +102,24 @@ priv fn font(req: http.Request) -> http.Response needs { std.sys.Fs } {
     file("fonts/$name", "font/woff2")
 }
 
+/// The woodcuts that web/style.css puts around the page. They are with the icons because the demo may load pictures from there.
+const ART: Vec<str> = ["wyvern", "serpent", "cockatrice", "coil", "trees", "knot"]
+
+priv fn is_art(name: str) -> bool {
+    for a in ART { if name == "art-$a.webp" { return true } }
+    false
+}
+
+test "only the woodcuts we have are served as art" {
+    assert(is_art("art-wyvern.webp"))
+    assert(is_art("art-knot.webp"))
+    assert(!is_art("art-nobody.webp"))
+    assert(!is_art("../style.css"))
+    assert(!is_art("art-wyvern.webp/../../data"))
+}
+
 priv fn icon(name: str) -> http.Response needs { std.sys.Fs } {
+    if is_art(name) { return file("icons/$name", "image/webp") }
     if name != "32.png" && name != "180.png" && name != "192.png" { return http.Response.status(404) }
     file("icons/$name", "image/png")
 }

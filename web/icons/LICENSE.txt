@@ -1,6 +1,8 @@
 The Lorebook logo, a pen nib between two wings, belongs to its owner, who paid for it.
 All rights reserved. It is not covered by this repository's MIT license.
 
-That goes for every copy of it here: the pictures in this folder and the outline in page/logo.blood.
+That goes for every copy of it here: 180.png, 192.png and 32.png in this folder and the outline in page/logo.blood.
 You may keep them in an unchanged copy of this repository. To publish your own version of Lorebook,
 or to use the logo anywhere else, take it out or replace it with your own.
+
+The woodcuts here (art-*.webp) are something else, and free to use. See ART.txt.
