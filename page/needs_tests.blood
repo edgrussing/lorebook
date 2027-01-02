@@ -1,0 +1,128 @@
+namespace page
+
+fn press(mut t: web.TestApp<State, Msg>, what: Making) { t.send(.Go(.Overview)); t.send(.Need(what)) }
+
+test "one tap makes something, and another tap makes something else" {
+    let t = opened(full()?)?
+    t.send(.Enter("c1"))
+    press(mut t, .Tavern)
+    let .Some(a) = t.state().made.clone() else { assert false; return }
+    assert a.what == "tavern" && t.render_html().contains("Keep it in the notebook")
+    assert t.state().address == "/?c=c1&at=generate-tavern"
+    press(mut t, .Tavern)
+    let .Some(b) = t.state().made.clone() else { assert false; return }
+    assert a != b
+    press(mut t, .Rumor)
+    assert t.state().made is .Some(m) && m.what == "rumor"
+    press(mut t, .Person)
+    assert t.state().person is .Some(_)
+    press(mut t, .Map)
+    assert t.state().rolled is .Some(_)
+    press(mut t, .Encounter)
+    assert t.state().encounter is .Some(_)
+    press(mut t, .World)
+    assert t.state().land is .Some(_)
+}
+
+test "everything that can be made is offered, and its address leads back to it" {
+    let t = opened(full()?)?
+    t.send(.Enter("c1"))
+    let html = t.render_html()
+    for m in [Making.Name, .Encounter, .Fight, .Person, .Map, .World, .Item, .Treasure, .Tavern, .Rumor, .Plot] {
+        assert html.contains(need_of(m)) && making_of(word_of(m)) == .Some(m)
+        t.emit_route("/?c=c1&at=generate-${word_of(m)}")
+        assert t.state().making == m && t.state().panel == Panel.Tools(.Forge)
+    }
+    t.emit_route("/?c=c1&at=generate-nonsense")
+    assert t.state().panel == Panel.Overview
+}
+
+test "what was rolled can be gone back to, and a write-up isn't rolled away" {
+    let t = opened(full()?)?
+    t.send(.Enter("c1"))
+    press(mut t, .Encounter)
+    let .Some(x) = t.state().encounter.clone() else { assert false; return }
+    t.send(.Story("My own words."))
+    t.send(.Go(.Overview))
+    assert t.render_html().contains("Back to ")
+    t.send(.Need(.Encounter))
+    assert t.state().story == .Some("My own words.") && t.state().encounter is .Some(y) && y.title == x.title
+}
+
+test "names are new, and one of them becomes an entry" {
+    let t = opened(full()?)?
+    t.send(.Enter("c1"))
+    press(mut t, .Name)
+    let n = t.state().names.clone()
+    assert n.people.len() == 8 && n.towns.len() == 4 && n.inns.len() == 4
+    assert t.render_html().contains(n.inns[3])
+    t.send(.Roll)
+    assert t.state().names != n
+    let pick = t.state().names.towns[0].clone()
+    t.send(.AskNew("place", pick.clone()))
+    t.send(.Create)
+    assert sent(t).name == pick && sent(t).kind == "place"
+}
+
+test "a fight is chosen as soon as the rules are there" {
+    let t = opened(hunters())?
+    t.send(.CrHigh("2"))
+    press(mut t, .Fight)
+    assert t.state().foes.is_empty()
+    t.reply_json(only(t).0, 200, book.Rules { beasts: [book.Beast { name: "Salt Ghast", kind: "Undead", cr: .of(1), text: GHAST.clone() }] })
+    assert !t.state().foes.is_empty()
+    // One that is being put together stays as it is.
+    let foes = t.state().foes.clone()
+    press(mut t, .Fight)
+    assert t.state().foes == foes
+}
+
+test "typing a name shows its page before anything is asked" {
+    let t = opened(full()?)?
+    t.send(.Enter("c1"))
+    t.send(.Go(.Tools(.Ask)))
+    let html = t.render_html()
+    assert html.contains("What was that?") && html.contains("Last time") && html.contains("Relationships")
+    t.send(.Question("dagg"))
+    assert t.state().named().len() == 1
+    t.send(.Question("who had the dagger?"))
+    let found = t.state().named()
+    assert found.len() == 1 && t.state().campaign.entries[found[0]].name == "The dagger"
+    t.send(.Question("x"))
+    assert t.state().named().is_empty()
+}
+
+test "what can wait is together, and has an address" {
+    let t = opened(full()?)?
+    t.send(.Enter("c1"))
+    t.send(.Go(.Between))
+    let html = t.render_html()
+    for x in ["Wrap up a session", "Prepare session 2", "Meanwhile…", "Campaign details", "Import a character", "Bring in notes", "Export and backups", "Connect your own AI"] { assert html.contains(x) }
+    assert t.state().address == "/?c=c1&at=between"
+    t.send(.Go(.Overview))
+    t.emit_route("/?c=c1&at=between")
+    assert t.state().panel == Panel.Between
+}
+
+test "the opening screen is there until the notebook is, or until it is tapped" {
+    let t = web.TestApp.new(app(), ())?
+    assert t.render_html().contains("class=\"splash\"")
+    t.reply_json(t.pending_fetches()[0].0, 200, book.Notebook { shelf: sample(), claude: false })
+    assert t.render_html().contains("class=\"splash over\"")
+    t.send(.SkipSplash)
+    assert !t.render_html().contains("splash")
+}
+
+test "a phone shows the notes or what is open, and never both" {
+    let t = opened(full()?)?
+    t.send(.Enter("c1"))
+    assert t.render_html().contains("data-view=\"open\"")
+    t.send(.Go(.List))
+    assert t.render_html().contains("data-view=\"list\"")
+}
+
+test "a notebook that won't open isn't hidden by the opening screen" {
+    let t = web.TestApp.new(app(), ())?
+    t.reply_error(t.pending_fetches()[0].0, web.NetError.Offline)
+    assert t.render_html().contains("class=\"splash over\"")
+}

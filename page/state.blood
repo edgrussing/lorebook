@@ -13,7 +13,7 @@ pub enum Side { Forge, Ask }
 
 /// What is open beside the list of notes. On a phone the list is a place of its own.
 @derive(Copy, Eq, Show)
-pub enum Panel { Overview, List, Write, Prep, Wrap, Moves, Web, Show, Tools(Side) }
+pub enum Panel { Overview, Between, List, Write, Prep, Wrap, Moves, Web, Show, Tools(Side) }
 
 /// What Claude was asked for.
 pub enum Errand {
@@ -57,7 +57,7 @@ pub const FEW: u64 = 12
 
 /// What the forge is set to make.
 @derive(Copy, Eq, Show)
-pub enum Making { Encounter, Fight, Person, Map, World, Item, Treasure, Tavern, Rumor, Plot }
+pub enum Making { Name, Encounter, Fight, Person, Map, World, Item, Treasure, Tavern, Rumor, Plot }
 
 /// A calendar while it is being typed. See [[almanac.from_text]].
 @derive(Eq, Show, Default)
@@ -88,6 +88,8 @@ pub struct State {
     /// What stands in for the server's notebook there.
     pub stand_in: book.Shelf
     pub phase: Phase
+    /// Somebody tapped the opening screen away.
+    pub splash_over: bool
     pub trouble: str
     /// Everything there is. This is what gets typed into.
     pub shelf: book.Shelf
@@ -239,6 +241,9 @@ pub struct State {
     /// What sort of item to roll, and the last thing that isn't a person, a map or an encounter.
     pub sort: str
     pub made: Option<book.Made>
+    pub names: Names
+    /// A fight was asked for, and the rules to choose it from are still on their way.
+    pub fight_due: bool
     pub map_kind: str
     pub rolled: Option<Drawn>
     /// The place the rolled map is for, or "" for a new one.
@@ -269,14 +274,14 @@ pub struct State {
 
 pub fn blank(move _p: ()) -> State {
     State {
-        demo: false, stand_in: book.Shelf {}, phase: .Loading, trouble: "", shelf: book.Shelf {}, here: "", home: true, address: "", titled: "", arrived: "", before: "", campaign: book.Campaign {}, links: [], strangers: [], claude: false,
+        demo: false, stand_in: book.Shelf {}, phase: .Loading, splash_over: false, trouble: "", shelf: book.Shelf {}, here: "", home: true, address: "", titled: "", arrived: "", before: "", campaign: book.Campaign {}, links: [], strangers: [], claude: false,
         current: "", panel: .Overview, side: .Ask, search: "", folded: [], timeline: false, calendar: false, day: almanac.Day {}, portion: "",
         saves: drafts.Queue.new(), saved: Note {}, sent: .None, resent: false, unsure: [], copied: false, rescued: [], restoring: false, again: .No, tries: 0, title_sent: .None, title_queue: [], title_unsure: [], turn: 0, waiting: [], doubts: [], picture_for: "",
         new_kind: "npc", new_name: "", new_owner: "", new_place: "", new_session: 0, new_date: "", new_note: "", about: book.Title {}, about_note: "", files_note: "", dates: CalendarText {}, dates_note: "", tie: NewTie {}, prep_note: Note {}, recap: book.Recap { text: "", left: [] }, recap_of: "",
         jot: "", jot_note: Note {}, bring: "", drafts: [], left_out: [], bring_note: "", wraps: [], hints: [], wrap_read: false, wrap_note: Note {}, wrapping: .None, moves: [], moves_note: Note {}, moving: .None, table: "", drawn: .None,
         sheet_found: .None, sheet_for: "", sheet_note: "", sheet_open: false, amount: "", sheet_before: .None,
         rules: .None, rules_asked: false, rules_note: "", hunt: book.Hunt {}, beasts_shown: FEW, beast_open: "", levels: .None, hard: .Moderate, foes: [], hoard: true, owner: 1, loot: .None,
-        place: "", mood: "any", encounter: .None, held: [], extra: "", story: .None, making: .Encounter, walk: "any", person: .None, sort: "any", made: .None, map_kind: "dungeon", rolled: .None, map_for: "", shown: .None, land: .None, land_number: "", landing: .None, forge_note: Note {}, seed: 1,
+        place: "", mood: "any", encounter: .None, held: [], extra: "", story: .None, making: .Encounter, walk: "any", person: .None, sort: "any", made: .None, names: Names {}, fight_due: false, map_kind: "dungeon", rolled: .None, map_for: "", shown: .None, land: .None, land_number: "", landing: .None, forge_note: Note {}, seed: 1,
         question: "", found: .None, ask_note: Note {}, asking: .None, ai: book.Ai {}, ai_typed: book.Ai {}, ai_keep: true, ai_note: Note {}, ai_tried: .None, answers: [],
     }
 }
@@ -308,6 +313,7 @@ pub enum Msg {
     RecapCopied(bool)
     Second
     TryAgain
+    SkipSplash
     Poll
     // Getting around
     Go(Panel)
@@ -460,6 +466,8 @@ pub enum Msg {
     WriteStory
     KeepStory
     Make(Making)
+    /// Something new of this kind, at once.
+    Need(Making)
     Walk(str)
     Sort(str)
     KeepPerson

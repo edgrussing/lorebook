@@ -1,0 +1,236 @@
+/// What a game master reaches for in the middle of a game: something new right now, or something from before.
+namespace page
+
+/// Something to have at once. Each is a tile on the page a campaign opens on.
+pub struct Need { pub what: Making, pub name: str, pub gives: str }
+
+/// The order they are offered in: what comes up most at the table first. A new generator belongs in here.
+pub const NEEDS: Vec<Need> = [
+    Need { what: .Person, name: "A person", gives: "Who did they just meet?" },
+    Need { what: .Name, name: "A name", gives: "People, towns and inns" },
+    Need { what: .Fight, name: "A fight", gives: "Monsters that fit the party" },
+    Need { what: .Tavern, name: "A tavern", gives: "And who is in it" },
+    Need { what: .Rumor, name: "A rumor", gives: "And whether it's true" },
+    Need { what: .Encounter, name: "A scene", gives: "Something happens" },
+    Need { what: .Map, name: "A map", gives: "Dungeon, town or region" },
+    Need { what: .Treasure, name: "Treasure", gives: "Loot, and its trouble" },
+    Need { what: .Item, name: "An item", gives: "With a power and a past" },
+    Need { what: .Plot, name: "A plot", gives: "Somebody wants something" },
+    Need { what: .World, name: "A whole land", gives: "Towns, people, history" },
+]
+
+pub fn need_of(m: Making) -> str {
+    for n in NEEDS { if n.what == m { return n.name.clone() } }
+    "Something new"
+}
+
+/// A generator in an address. What [[Making]] calls it may change, and these may not.
+priv const WORDS: Vec<(Making, str)> = [
+    (.Person, "person"), (.Name, "name"), (.Fight, "fight"), (.Tavern, "tavern"), (.Rumor, "rumor"), (.Encounter, "scene"),
+    (.Map, "map"), (.Treasure, "treasure"), (.Item, "item"), (.Plot, "plot"), (.World, "land"),
+]
+
+pub fn word_of(m: Making) -> str {
+    for w in WORDS { if w.0 == m { return w.1.clone() } }
+    ""
+}
+
+pub fn making_of(word: str) -> Option<Making> {
+    for w in WORDS { if w.1 == word { return .Some(w.0) } }
+    .None
+}
+
+/// Names to pick from. Nothing else is made up about them yet.
+@derive(Eq, Show)
+pub struct Names { pub people: Vec<str> = [], pub towns: Vec<str> = [], pub inns: Vec<str> = [] }
+
+/// `many` names that aren't in the notes or each other's way.
+priv fn fresh_names(mut rng: std.rand.Rng, taken: Vec<str>, many: u64, f: (mut std.rand.Rng, u64) -> str) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..many * 6 {
+        if out.len() == many { break }
+        let name = f(mut rng, i)
+        if !out.contains(name) && !taken.contains(std.text.lower(name)) { out.push(name) }
+    }
+    out
+}
+
+pub fn State.roll_names(mut s: State) {
+    let taken: Vec<str> = []
+    for e in s.campaign.entries { taken.push(std.text.lower(e.name.trim())) }
+    let rng = std.rand.seeded(s.seed)
+    let people = fresh_names(mut rng, taken, 8) { (mut r: std.rand.Rng, i: u64) -> str => folk.full_name(mut r, folk.STYLES[i % folk.STYLES.len()]) }
+    let towns = fresh_names(mut rng, taken, 4) { (mut r: std.rand.Rng, _i: u64) -> str => folk.place_name(mut r) }
+    let inns = fresh_names(mut rng, taken, 4) { (mut r: std.rand.Rng, _i: u64) -> str => folk.inn_name(mut r) }
+    s.names = Names { people, towns, inns }
+}
+
+/// What was rolled last, if it is still there to go back to.
+priv fn State.last_roll(s: State) -> str {
+    match s.making {
+        .Person => if s.person is .Some(p) { return p.name.clone() },
+        .Map => if s.rolled is .Some(d) { return d.map.name.clone() },
+        .Encounter => if s.encounter is .Some(x) { return x.title.clone() },
+        .Fight => if !s.foes.is_empty() { return "the fight you were building" },
+        .World => if s.land is .Some(l) { return l.w.name.clone() },
+        .Name => if !s.names.people.is_empty() { return "the list of names" },
+        _ => if s.made is .Some(m) { if m.what == make_of(s.making) { return m.name.clone() } },
+    }
+    ""
+}
+
+/// Chooses a fight for the party, once the rules are here and it is known how strong the party is.
+pub fn State.fight_now(mut s: State) {
+    let .Some(r) = s.rules else { return }
+    s.fight_due = false
+    let levels = s.party_levels()
+    if !s.foes.is_empty() || levels.is_empty() { return }
+    s.seed = s.seed.wrapping_add(0x9e37_79b9_7f4a_7c15)
+    s.foes = book.pick_foes(s.hunt.find(r, s.campaign.beasts()), levels, s.hard, s.seed)
+}
+
+// ── I need… ──────────────────────────────────────────────────────────────────
+
+pub fn draw_needs(s: State, mut v: web.View<Msg>) {
+    v.section(key: "needs", label: "I need this") { v =>
+        v.h2 { v => v.text("I need…") }
+        v.div(class: "needs") { v =>
+            for n in NEEDS {
+                let key = "need-${word_of(n.what)}"
+                v.button_with(key, .Need(n.what), class: "need") { v =>
+                    v.el("b") { v => v.text(n.name) }
+                    v.small { v => v.text(n.gives) }
+                }
+            }
+        }
+        let last = s.last_roll()
+        if !last.is_empty() { v.button("last-roll", "Back to $last", .Go(.Tools(.Forge)), class: "link") }
+    }
+    for e in s.campaign.entries {
+        if e.kind == "table" && !e.trashed { draw_tables(s, mut v); return }
+    }
+}
+
+priv fn draw_name_list(title: str, kind: str, names: Vec<str>, mut v: web.View<Msg>) {
+    v.h3 { v => v.text(title) }
+    v.div(class: "names", key: title) { v =>
+        for n in names {
+            let hint = "Add $n to the notebook"
+            v.button(n, n, .AskNew(kind.clone(), n.clone()), class: "btn quiet", title: hint)
+        }
+    }
+}
+
+pub fn draw_names(s: State, mut v: web.View<Msg>) {
+    v.div(key: "names") { v =>
+        draw_name_list("People", "npc", s.names.people, mut v)
+        draw_name_list("Towns", "place", s.names.towns, mut v)
+        draw_name_list("Inns", "place", s.names.inns, mut v)
+        v.p(class: "note") { v => v.text("None of these are in your notes yet. Choose one to add it.") }
+        v.button("roll", "More names", .Roll, class: "btn gold wide")
+    }
+}
+
+// ── What was that? ───────────────────────────────────────────────────────────
+
+/// Pages whose name is being typed, or is in the question.
+pub fn State.named(s: State) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let typed = std.text.lower(s.question.trim())
+    if typed.len() < 2 { return out }
+    let all = s.campaign.entries
+    for kind in ORDER {
+        for i in 0..all.len() {
+            if all[i].trashed || all[i].kind != kind { continue }
+            let name = std.text.lower(all[i].name.trim())
+            let fits = name.contains(typed) || std.text.lower(all[i].aka).contains(typed) || (name.len() > 2 && typed.contains(name))
+            if fits && out.len() < 6 { out.push(i) }
+        }
+    }
+    out
+}
+
+/// The question, and the pages it names while it is typed. It is the same on every page that has it.
+pub fn draw_question(s: State, mut v: web.View<Msg>) {
+    v.div(key: "question-box", class: "quick") { v =>
+        v.form("ask-form", "", { move _f => .Find }) { v =>
+            v.field("question", "Ask your campaign", s.question, kind: .Search, autocomplete: "off", placeholder: "Who was the kid at the start?", attrs: [("enterkeyhint", "search")]) { move t => .Question(t) }
+            v.submit("Ask", class: "btn gold")
+        }
+        let asked = if s.found is .Some(f) { f.question == s.question.trim() && s.panel == Panel.Tools(.Ask) } else { false }
+        if asked { return }
+        for i in s.named() {
+            let e = s.campaign.entries[i]
+            v.button_with(e.id, .Open(e.id.clone()), class: "ref") { v =>
+                v.text(e.name)
+                let gist = e.gist()
+                v.small { v => v.text(if gist.is_empty() { book.kind_name(e.kind) } else { "${book.kind_name(e.kind)}. $gist" }) }
+            }
+        }
+    }
+}
+
+/// What tends to be asked about, without asking: last time, what the players know and who has been around.
+pub fn draw_before(s: State, mut v: web.View<Msg>) {
+    let c = s.campaign
+    let p = c.prepare()
+    v.div(key: "before") { v =>
+        v.div(class: "row") { v =>
+            v.button("go-timeline", "Timeline", .Timeline, class: "btn")
+            v.button("go-calendar", "Calendar", .Calendar, class: "btn")
+            v.button("go-web", "Relationships", .Go(.Web), class: "btn")
+        }
+        draw_last(c, p, mut v)
+        draw_known(c, mut v)
+        draw_likely(c, "People who have come up", p.people, mut v)
+        draw_likely(c, "Places that have come up", p.places, mut v)
+        let past: Vec<u64> = []
+        for i in 0..c.entries.len() {
+            let e = c.entries[i]
+            if e.kind == "session" && !e.trashed && p.last != .Some(i) { past.push(i) }
+        }
+        past.sort_by { (a: u64, b: u64) -> Ordering => c.entries[b].session.cmp(c.entries[a].session) }
+        draw_lines(c, "Earlier sessions", past, mut v)
+    }
+}
+
+// ── Between games ────────────────────────────────────────────────────────────
+
+priv fn draw_way(key: str, name: str, what: str, move msg: Msg, mut v: web.View<Msg>) {
+    v.button_with(key, move msg, class: "ref") { v =>
+        v.text(name)
+        v.small { v => v.text(what) }
+    }
+}
+
+/// Everything that can wait until nobody is at the table.
+pub fn draw_between(s: State, mut v: web.View<Msg>) {
+    let next = s.campaign.latest_session() + 1
+    v.div(key: "between", id: "between", class: "page scroll") { v =>
+        v.h2 { v => v.text("Between games") }
+        v.section(key: "after", label: "After a game") { v =>
+            v.h3 { v => v.text("After a game") }
+            draw_way("go-wrap", "Wrap up a session", "Type rough notes, and check what they change", .AskWrap, mut v)
+            draw_way("go-session", "Write up session $next", "A page for it, to write yourself", .AskNew("session", ""), mut v)
+            draw_way("go-moves", "Meanwhile…", "What factions and villains did since", .AskMoves, mut v)
+        }
+        v.section(key: "ahead", label: "Before the next one") { v =>
+            v.h3 { v => v.text("Before the next one") }
+            draw_way("go-prep", "Prepare session $next", "What is still moving, who may come up, and a recap for the players", .Go(.Prep), mut v)
+        }
+        v.section(key: "campaign", label: "This campaign") { v =>
+            v.h3 { v => v.text("This campaign") }
+            draw_way("about-open", "Campaign details", "Its name, the party and the tone", .AskTitle(s.here.clone()), mut v)
+            draw_way("add-character", "Add a character", "By hand", .AskNew("character", ""), mut v)
+            draw_way("import-character", "Import a character from D&D Beyond", "From the PDF it exports", .AskSheet(""), mut v)
+            draw_way("bring-open", "Bring in notes", "Text or Markdown you already have", .AskBring, mut v)
+        }
+        if !s.demo {
+            v.section(key: "lorebook", label: "Lorebook") { v =>
+                v.h3 { v => v.text("Lorebook") }
+                draw_way("files-open", "Export and backups", "Save a copy, or put one back", .AskFiles, mut v)
+                draw_way("ai-open", if s.has_ai() { "Your AI" } else { "Connect your own AI" }, "To write things up and answer harder questions", .AskAi, mut v)
+            }
+        }
+    }
+}

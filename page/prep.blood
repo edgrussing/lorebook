@@ -5,42 +5,15 @@ pub fn draw_prep(s: State, mut v: web.View<Msg>) {
     let c = s.campaign
     let p = c.prepare()
     v.div(key: "prep", id: "prep", class: "page scroll") { v =>
-        v.button("to-overview", "‹ Overview", .Go(.Overview), class: "link")
+        v.button("to-between", "‹ Between games", .Go(.Between), class: "link")
         v.div(class: "home-head") { v =>
             v.h2 { v => v.text("Prepare session ${p.session}") }
             v.button("copy-prep", "Copy as text", .CopyPrep, class: "btn")
         }
         draw_note("prep-note", s.prep_note, mut v)
         draw_recap(s, mut v)
-        v.section(key: "last", label: "Last time") { v =>
-            v.h3 { v => v.text("Last time") }
-            if p.last is .Some(i) {
-                let e = c.entries[i]
-                v.button_with(e.id, .Open(e.id.clone()), class: "card recap") { v =>
-                    v.el("b") { v => v.text(e.name) }
-                    if !e.summary.is_empty() { v.span { v => v.text(e.summary) } }
-                    if !e.body.is_empty() { v.span(class: "whole") { v => v.text(e.body) } }
-                    if !e.date.is_empty() { v.small { v => v.text(e.date) } }
-                }
-            } else {
-                v.p(class: "note") { v => v.text(if c.latest_session() == 0 { "No session written up yet. This page gets better with each one." } else { "Session ${c.latest_session()} isn't written up yet." }) }
-            }
-            for i in p.since { draw_line(c.entries[i], "", mut v) }
-        }
-        let known = c.known_clues()
-        if !known.is_empty() {
-            v.section(key: "known", label: "What they know, and may have forgotten") { v =>
-                v.h3 { v => v.text("What they know, and may have forgotten") }
-                for i in 0..known.len() {
-                    let x = known[i]
-                    let key = "known-$i"
-                    v.button_with(key, .Open(c.entries[x.at].id.clone()), class: "ref") { v =>
-                        v.text(x.text)
-                        v.small { v => v.text("${if x.session > 0 { "Session ${x.session}, a" } else { "A" }} clue to “${c.entries[x.at].name}”") }
-                    }
-                }
-            }
-        }
+        draw_last(c, p, mut v)
+        draw_known(c, mut v)
         draw_lines(c, "Open quests", p.quests, mut v)
         draw_lines(c, "Ticking clocks", p.clocks, mut v)
         draw_lines(c, "Loose threads", p.threads, mut v)
@@ -58,6 +31,41 @@ pub fn draw_prep(s: State, mut v: web.View<Msg>) {
                             v.text(x.1)
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+pub fn draw_last(c: book.Campaign, p: book.Prep, mut v: web.View<Msg>) {
+    v.section(key: "last", label: "Last time") { v =>
+        v.h3 { v => v.text("Last time") }
+        if p.last is .Some(i) {
+            let e = c.entries[i]
+            v.button_with(e.id, .Open(e.id.clone()), class: "card recap") { v =>
+                v.el("b") { v => v.text(e.name) }
+                if !e.summary.is_empty() { v.span { v => v.text(e.summary) } }
+                if !e.body.is_empty() { v.span(class: "whole") { v => v.text(e.body) } }
+                if !e.date.is_empty() { v.small { v => v.text(e.date) } }
+            }
+        } else {
+            v.p(class: "note") { v => v.text(if c.latest_session() == 0 { "No session written up yet. This page gets better with each one." } else { "Session ${c.latest_session()} isn't written up yet." }) }
+        }
+        for i in p.since { draw_line(c.entries[i], "", mut v) }
+    }
+}
+
+pub fn draw_known(c: book.Campaign, mut v: web.View<Msg>) {
+    let known = c.known_clues()
+    if !known.is_empty() {
+        v.section(key: "known", label: "What they know, and may have forgotten") { v =>
+            v.h3 { v => v.text("What they know, and may have forgotten") }
+            for i in 0..known.len() {
+                let x = known[i]
+                let key = "known-$i"
+                v.button_with(key, .Open(c.entries[x.at].id.clone()), class: "ref") { v =>
+                    v.text(x.text)
+                    v.small { v => v.text("${if x.session > 0 { "Session ${x.session}, a" } else { "A" }} clue to “${c.entries[x.at].name}”") }
                 }
             }
         }
@@ -104,7 +112,7 @@ priv fn draw_line(e: book.Entry, why: str, mut v: web.View<Msg>) {
     }
 }
 
-priv fn draw_lines(c: book.Campaign, title: str, rows: Vec<u64>, mut v: web.View<Msg>) {
+pub fn draw_lines(c: book.Campaign, title: str, rows: Vec<u64>, mut v: web.View<Msg>) {
     if rows.is_empty() { return }
     v.section(key: title, label: title) { v =>
         v.h3 { v => v.text(title) }
@@ -112,7 +120,7 @@ priv fn draw_lines(c: book.Campaign, title: str, rows: Vec<u64>, mut v: web.View
     }
 }
 
-priv fn draw_likely(c: book.Campaign, title: str, rows: Vec<book.Likely>, mut v: web.View<Msg>) {
+pub fn draw_likely(c: book.Campaign, title: str, rows: Vec<book.Likely>, mut v: web.View<Msg>) {
     if rows.is_empty() { return }
     v.section(key: title, label: title) { v =>
         v.h3 { v => v.text(title) }
@@ -182,7 +190,7 @@ pub fn draw_web(s: State, mut v: web.View<Msg>) {
     let knots = found.0
     let all = found.1
     v.div(key: "web", id: "web", class: "page scroll") { v =>
-        v.button("to-overview", "‹ Overview", .Go(.Overview), class: "link")
+        v.button("to-recall", "‹ What was that?", .Go(.Tools(.Ask)), class: "link")
         v.h2 { v => v.text("Relationships") }
         if all.is_empty() {
             v.p { v => v.text("Nobody feels anything about anybody yet. Open a person, a character or a faction, and choose Add a relationship under Connections. Or set how a faction feels about the party.") }

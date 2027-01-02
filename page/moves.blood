@@ -73,7 +73,7 @@ pub fn draw_moves(s: State, mut v: web.View<Msg>) {
     let wanted: u64 = 0
     for m in s.moves { if m.want { wanted += 1 } }
     v.div(key: "moves", id: "moves", class: "page scroll") { v =>
-        v.button("to-overview", "‹ Overview", .Go(.Overview), class: "link")
+        v.button("to-between", "‹ Between games", .Go(.Between), class: "link")
         v.h2 { v => v.text("Meanwhile…") }
         v.p { v => v.text("${if latest > 0 { "What factions and villains did after session $latest" } else { "What factions and villains are up to" }}, while the party was busy. It's rolled from your clocks, relationships and latest events. Change what you like, and keep what fits.") }
         if s.moves.is_empty() {
