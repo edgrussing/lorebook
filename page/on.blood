@@ -66,6 +66,7 @@ priv fn once(why: Why) -> str {
         .Create | .SheetIn | .BringIn => "add",
         .KeepStory | .KeepMade | .KeepFight => "keep",
         .KeepAnswer(i) => "answer $i",
+        .KeepHook(who, line) => "hook $who $line",
         .WrapIn => "wrap",
         .MovesIn => "moves",
         .LandIn => "land",
@@ -212,6 +213,9 @@ priv fn State.leave_behind(mut s: State) {
     s.moves = []
     s.moves_note = Note {}
     s.clashes = []
+    s.hooks = []
+    s.quiet = []
+    s.hooks_note = Note {}
 }
 
 pub fn State.open(mut s: State, id: str) {
@@ -290,6 +294,7 @@ priv fn State.page_title(s: State) -> str {
         .Wrap => "Wrap up",
         .Moves => "Meanwhile",
         .Clashes => "Does it add up?",
+        .Hooks => "What they left behind",
         .Web => "Relationships",
         .Tools(side) => if side == Side.Ask { "What was that?" } else { need_of(s.making) },
     }
@@ -597,6 +602,7 @@ pub fn State.failed(mut s: State, why: Why, text: str) {
         .Rules => { s.rules_asked = false; s.rules_note = text.clone(); s.begin_now() },
         .KeepStory | .KeepFight | .KeepMade => s.forge_note = wrong(text),
         .KeepAnswer(_) => s.ask_note = wrong(text),
+        .KeepHook(_, _) => s.hooks_note = wrong(text),
         .SaveTitle => {
             s.title_lost()
             s.about_note = text.clone()
@@ -665,6 +671,7 @@ pub fn State.replied(mut s: State, move why: Why, res: web.Response, mut c: web.
             s.held = []
             s.saved = said("Added to your notes")
         },
+        .KeepHook(who, line) => s.hook_kept(res.json<book.Entry>()?, who, line, mut c),
         .KeepAnswer(i) => {
             s.shelf.entries.push(res.json<book.Entry>()?)
             s.reread()
@@ -912,6 +919,7 @@ priv fn State.land(mut s: State, a: Address, mut c: web.Cmds<Msg>) {
         "wrap" => s.show(.Wrap),
         "meanwhile" => s.start_moves(),
         "add-up" => s.look_for_clashes(),
+        "hooks" => s.look_for_hooks(),
         "web" => s.show(.Web),
         "ask" => s.show(.Tools(.Ask)),
         "between" => s.show(.Between),
@@ -1262,6 +1270,10 @@ pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
         },
         .AskMoves => s.start_moves(),
         .AskClashes => s.look_for_clashes(),
+        .AskHooks => s.look_for_hooks(),
+        .OtherWays => s.other_ways(),
+        .KeepHook(i) => s.keep_hook(i, mut c),
+        .RestHook(who, line) => s.rest_hook(who, line, mut c),
         .SettleClash(i) => s.settle_clash(i, mut c),
         .RollMoves => s.roll_moves(),
         .OtherMove(i) => s.other_move(i),

@@ -325,6 +325,7 @@ summary:hover{color:var(--text)}
 .moves li{padding:14px 2px 10px;border-top:1px solid var(--line)}
 .moves .out>:not(.move-head){opacity:.5}
 .moves p{margin:0 0 8px;overflow-wrap:anywhere}
+.moves .way-in{margin:12px 0}
 .move-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 14px}
 .move-head label{display:flex;flex-direction:row;align-items:center;gap:12px;min-height:44px;margin:0;color:var(--text);font-size:inherit}
 .move-head input{flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--gold)}

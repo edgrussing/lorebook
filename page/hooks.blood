@@ -1,0 +1,101 @@
+/// What the characters brought with them that the story hasn't used yet.
+namespace page
+
+pub fn State.look_for_hooks(mut s: State) {
+    s.show(.Hooks)
+    s.hooks_note = Note {}
+    if s.hook_seed == 0 { s.hook_seed = s.next_seed() }
+    s.find_hooks()
+}
+
+priv fn State.find_hooks(mut s: State) {
+    let c = s.shelf.campaign(s.here)
+    s.hooks = c.hooks(s.hook_seed)
+    s.quiet = c.quiet()
+}
+
+/// Other ways to bring the same things in.
+pub fn State.other_ways(mut s: State) {
+    s.hook_seed = s.next_seed()
+    s.find_hooks()
+}
+
+/// It's been played, or isn't meant to be.
+pub fn State.rest_hook(mut s: State, who: str, line: str, mut c: web.Cmds<Msg>) {
+    let .Some(at) = s.shelf.index_of(who) else { return }
+    s.shelf.entries[at].let_rest(line)
+    s.hooks.retain({ h => !(h.who == who && h.line == line) })
+    s.saves.touch(who)
+    s.saves.hurry()
+    s.keep_copy(mut c)
+    s.reread()
+}
+
+pub fn State.keep_hook(mut s: State, i: u64, mut c: web.Cmds<Msg>) {
+    if i >= s.hooks.len() { return }
+    let h = s.hooks[i].clone()
+    let e = s.campaign.thread_for(h, h.idea)
+    e.campaign = s.here.clone()
+    s.hooks_note = Note {}
+    s.send(.KeepHook(h.who.clone(), h.line.clone()), web.Request.post_json("/api/entries", e), mut c)
+}
+
+pub fn State.hook_kept(mut s: State, move e: book.Entry, who: str, line: str, mut c: web.Cmds<Msg>) {
+    let name = e.name.clone()
+    s.shelf.entries.push(move e)
+    s.rest_hook(who, line, mut c)
+    s.hooks_note = said("Kept as a loose thread: $name")
+}
+
+pub fn draw_hooks(s: State, mut v: web.View<Msg>) {
+    v.div(key: "hooks", id: "hooks", class: "page scroll") { v =>
+        v.button("to-between", "‹ Between games", .Go(.Between), class: "link")
+        v.h2 { v => v.text("What they left behind") }
+        v.p { v => v.text("Lines in your characters' pages that leave something open, and haven't come up in a session, or not lately. Each has a way to bring it in.") }
+        if s.hooks_note.bad { draw_problem(s.hooks_note.text, mut v) } else if !s.hooks_note.text.is_empty() { v.p(class: "note", role: "status") { v => v.text(s.hooks_note.text) } }
+        if !s.quiet.is_empty() {
+            v.section(key: "quiet", label: "Out of the story") { v =>
+                v.h3 { v => v.text("Not heard from lately") }
+                for q in s.quiet {
+                    v.button_with(q.who, .Open(q.who.clone()), class: "ref") { v =>
+                        v.text(s.campaign.called(q.who))
+                        v.small { v => v.text(if q.last == 0 { "Hasn't been named in a session yet" } else { "Last named in session ${q.last}" }) }
+                    }
+                }
+            }
+        }
+        if s.hooks.is_empty() {
+            let players = false
+            for e in s.campaign.entries { if e.kind == "character" && !e.trashed { players = true } }
+            v.p(class: "note") { v => v.text(if players { "Nothing open was found. Write a little of each character's past on their page, such as who they lost, whom they owe or where they can't go back to." } else { "No characters yet. Add the players' characters, with a few lines about their past." }) }
+            return
+        }
+        let who = ""
+        for i in 0..s.hooks.len() {
+            let h = s.hooks[i]
+            if h.who == who { continue }
+            who = h.who.clone()
+            v.section(key: h.who, label: s.campaign.called(h.who)) { v =>
+                v.h3 { v => v.text(s.campaign.called(h.who)) }
+                v.ul(class: "moves") { v => for k in i..s.hooks.len() { if s.hooks[k].who == h.who { draw_hook(s, k, mut v) } } }
+            }
+        }
+        v.div(class: "row") { v => v.button("other-ways", "Other ways to bring them in", .OtherWays, class: "btn") }
+        v.p(class: "note") { v => v.text("It looks for words such as “lost”, “owes” and “brother”, and for names. The ways in are rolled from your notes.") }
+    }
+}
+
+priv fn draw_hook(s: State, i: u64, mut v: web.View<Msg>) {
+    let h = s.hooks[i]
+    v.li(key: h.line) { v =>
+        v.button_with("line", .Open(h.on.clone()), class: "ref") { v =>
+            v.text("“${book.clip(h.line, 260)}”")
+            v.small { v => v.text(if h.last == 0 { "Never came up" } else { "Last came up in session ${h.last}" }) }
+        }
+        if !h.idea.is_empty() { v.p(class: "way-in") { v => v.text(h.idea) } }
+        v.div(class: "row") { v =>
+            v.button("keep-hook", "Keep as a loose thread", .KeepHook(i), class: "btn")
+            v.button("rest-hook", "Done with this", .RestHook(h.who.clone(), h.line.clone()), class: "btn quiet")
+        }
+    }
+}

@@ -4,7 +4,7 @@ namespace page
 /// Moves that were sent off, for when the events have their ids.
 pub struct Moving { pub campaign: str, pub session: u64, pub moves: Vec<book.Move> }
 
-priv fn State.next_seed(mut s: State) -> u64 {
+pub fn State.next_seed(mut s: State) -> u64 {
     s.seed = s.seed.wrapping_add(0x9e37_79b9_7f4a_7c15)
     s.seed
 }
