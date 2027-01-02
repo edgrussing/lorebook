@@ -46,13 +46,35 @@ priv fn base64(b: Vec<u8>) -> str {
     std.text.from_utf8(out) ?? ""
 }
 
+/// A picture as part of the file it is in, or "".
+priv fn picture_inside(name: str) -> str needs { std.sys.Fs } {
+    if !book.is_picture(name) { return "" }
+    let bytes: Option<Vec<u8>> = try std.sys.Fs.read("$PICTURES/$name")
+    match bytes { .Some(b) => "<img alt=\"\" src=\"data:${picture_type(name)};base64,${base64(b)}\">", .None => "" }
+}
+
+priv const PAPER: str = "body{margin:0;background:#ead9b8;color:#2c2115;font:20px/1.6 Georgia,serif}main{max-width:700px;margin:0 auto;padding:32px 22px}h1{font-size:32px;line-height:1.2;margin:0 0 18px}p{white-space:pre-wrap;overflow-wrap:anywhere}img{display:block;max-width:100%;margin:0 0 20px}"
+
+priv fn paper(title: str, inside: str) -> str {
+    let name = plain_html(title)
+    "<!DOCTYPE html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>$name</title><style>${PAPER}h2{font-size:25px;line-height:1.25;margin:40px 0 10px;border-bottom:1px solid #b9a57c}h3{font-size:21px;line-height:1.3;margin:22px 0 4px;overflow-wrap:anywhere}h3+p{margin-top:0}</style><main><h1>$name</h1>$inside</main></html>\n"
+}
+
 /// One file with the picture inside it, and only what the players may read.
 pub fn handout_page(e: book.Entry) -> str needs { std.sys.Fs } {
-    let picture = ""
-    if book.is_picture(e.picture) {
-        let bytes: Option<Vec<u8>> = try std.sys.Fs.read("$PICTURES/${e.picture}")
-        if bytes is .Some(b) { picture = "<img alt=\"\" src=\"data:${picture_type(e.picture)};base64,${base64(b)}\">" }
+    paper(e.name, "${picture_inside(e.picture)}<p>${plain_html(e.body)}</p>")
+}
+
+/// The players' page of campaign `id` as one file, pictures and all. See [[book.Campaign.for_players]].
+pub fn players_page(c: book.Campaign, id: str) -> str needs { std.sys.Fs } {
+    let out = ""
+    for p in c.for_players(id) {
+        out.push("<h2>${plain_html(p.title)}</h2>")
+        for r in p.rows {
+            if !r.name.is_empty() { out.push("<h3>${plain_html(r.name)}</h3>") }
+            out.push(picture_inside(r.picture))
+            if !r.text.is_empty() { out.push("<p>${plain_html(r.text)}</p>") }
+        }
     }
-    let name = plain_html(e.name)
-    "<!DOCTYPE html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>$name</title><style>body{margin:0;background:#ead9b8;color:#2c2115;font:20px/1.6 Georgia,serif}main{max-width:700px;margin:0 auto;padding:32px 22px}h1{font-size:32px;line-height:1.2;margin:0 0 18px}p{white-space:pre-wrap;overflow-wrap:anywhere}img{display:block;max-width:100%;margin:0 0 20px}</style><main><h1>$name</h1>$picture<p>${plain_html(e.body)}</p></main></html>\n"
+    paper(if c.name.is_empty() { "Our campaign" } else { c.name }, out)
 }

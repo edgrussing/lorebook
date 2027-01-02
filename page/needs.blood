@@ -233,6 +233,7 @@ pub fn draw_between(s: State, mut v: web.View<Msg>) {
         v.section(key: "ahead", label: "Before the next one") { v =>
             v.h3 { v => v.text("Before the next one") }
             draw_way("go-prep", "Prepare session $next", "What is still moving, who may come up, and a recap for the players", .Go(.Prep), mut v)
+            draw_way("go-players", "For your players", "A page with only what you choose to tell them", .AskPlayers, mut v)
             draw_way("go-hooks", "What they left behind", "Backstory your game hasn't used yet", .AskHooks, mut v)
             draw_way("go-clashes", "Does it add up?", "What your notes say two ways", .AskClashes, mut v)
         }

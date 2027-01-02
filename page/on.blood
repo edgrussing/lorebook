@@ -216,6 +216,8 @@ priv fn State.leave_behind(mut s: State) {
     s.hooks = []
     s.quiet = []
     s.hooks_note = Note {}
+    s.tellable = []
+    s.tell_all = false
 }
 
 pub fn State.open(mut s: State, id: str) {
@@ -295,12 +297,13 @@ priv fn State.page_title(s: State) -> str {
         .Moves => "Meanwhile",
         .Clashes => "Does it add up?",
         .Hooks => "What they left behind",
+        .Players | .Told => "For your players",
         .Web => "Relationships",
         .Tools(side) => if side == Side.Ask { "What was that?" } else { need_of(s.making) },
     }
     let parts: Vec<str> = []
     // What the players see says nothing about the campaign, in the browser's tab either.
-    for t in [at, if s.here.is_empty() || s.panel == Panel.Show { "" } else { s.shelf.title_of(s.here) }, "Lorebook"] { if !t.is_empty() { parts.push(t.clone()) } }
+    for t in [at, if s.here.is_empty() || (s.panel == Panel.Show || s.panel == Panel.Told) { "" } else { s.shelf.title_of(s.here) }, "Lorebook"] { if !t.is_empty() { parts.push(t.clone()) } }
     std.text.join(parts, " · ")
 }
 
@@ -920,6 +923,8 @@ priv fn State.land(mut s: State, a: Address, mut c: web.Cmds<Msg>) {
         "meanwhile" => s.start_moves(),
         "add-up" => s.look_for_clashes(),
         "hooks" => s.look_for_hooks(),
+        "players" => s.open_players(),
+        "players-see" => s.show(.Told),
         "web" => s.show(.Web),
         "ask" => s.show(.Tools(.Ask)),
         "between" => s.show(.Between),
@@ -1271,6 +1276,11 @@ pub fn on(mut s: State, move msg: Msg, mut c: web.Cmds<Msg>) {
         .AskMoves => s.start_moves(),
         .AskClashes => s.look_for_clashes(),
         .AskHooks => s.look_for_hooks(),
+        .AskPlayers => s.open_players(),
+        .TellAll(on) => s.tell_all = on,
+        .Tell(id, on) => s.tell(id, on, mut c),
+        .TellText(id, text) => s.tell_text(id, move text, mut c),
+        .TellOffer(id) => s.tell_offer(id, mut c),
         .OtherWays => s.other_ways(),
         .KeepHook(i) => s.keep_hook(i, mut c),
         .RestHook(who, line) => s.rest_hook(who, line, mut c),

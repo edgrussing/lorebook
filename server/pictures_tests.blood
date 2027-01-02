@@ -16,3 +16,18 @@ test "a handout's file holds only what the players may read" {
         assert !html.contains("trap") && !html.contains("Osk") && !html.contains("<letter>")
     }
 }
+
+test "the players' file holds only what was written for them" {
+    provide { std.sys.Host } {
+        let osk = book.Entry { id: "e1", kind: "npc", name: "Osk <b>", summary: "He did it", body: "He did it" }
+        let why = book.Entry { id: "e2", kind: "secret", name: "Osk did it", body: "He did it" }
+        let c = book.Campaign { name: "Bell & Sea", entries: [osk, why] }
+        assert !players_page(c, "c1").contains("Osk")
+        c.entries[0].tell("c1", "A priest & a friend")
+        c.entries[1].tell("c1", "Somebody lit the fire.")
+        let html = players_page(c, "c1")
+        assert html.contains("<h1>Bell &amp; Sea</h1>") && html.contains("<h3>Osk &lt;b&gt;</h3><p>A priest &amp; a friend</p>") && html.contains("Somebody lit the fire.")
+        assert !html.contains("did it")
+        assert !players_page(c, "c2").contains("Osk")
+    }
+}
