@@ -1,0 +1,142 @@
+/// The page for the players: what goes in it, and what it looks like to them. See [[book.Campaign.for_players]].
+namespace page
+
+pub fn State.open_players(mut s: State) {
+    s.show(.Players)
+    s.tellable = s.shelf.campaign(s.here).tellable()
+}
+
+priv fn State.told_changed(mut s: State, id: str, mut c: web.Cmds<Msg>) {
+    s.saves.touch(id)
+    s.keep_copy(mut c)
+}
+
+pub fn State.tell(mut s: State, id: str, on: bool, mut c: web.Cmds<Msg>) {
+    let .Some(i) = s.shelf.index_of(id) else { return }
+    let here = s.here.clone()
+    if !on { s.shelf.entries[i].keep_from_players(here) } else if s.shelf.entries[i].told(here) is .None { s.shelf.entries[i].tell(here, "") }
+    s.told_changed(id, mut c)
+}
+
+pub fn State.tell_text(mut s: State, id: str, move text: str, mut c: web.Cmds<Msg>) {
+    let .Some(i) = s.shelf.index_of(id) else { return }
+    // Typing that arrives after it was taken out must not put it back.
+    if s.shelf.entries[i].told(s.here) is .None { return }
+    s.shelf.entries[i].tell(s.here, move text)
+    s.told_changed(id, mut c)
+}
+
+/// Starts from Lorebook's suggestion.
+pub fn State.tell_offer(mut s: State, id: str, mut c: web.Cmds<Msg>) {
+    let .Some(i) = s.shelf.index_of(id) else { return }
+    let text = s.shelf.campaign(s.here).offer(s.shelf.entries[i])
+    s.tell_text(id, move text, mut c)
+}
+
+pub fn draw_players(s: State, mut v: web.View<Msg>) {
+    let in_it: u64 = 0
+    let waiting: u64 = 0
+    for t in s.tellable {
+        if s.shelf.index_of(t.id) is .Some(i) { if s.shelf.entries[i].told(s.here) is .Some(_) { in_it += 1 } else if !t.met { waiting += 1 } }
+    }
+    v.div(key: "players", id: "players", class: "page scroll") { v =>
+        v.button("to-between", "‹ Between games", .Go(.Between), class: "link")
+        v.h2 { v => v.text("For your players") }
+        v.p { v => v.text("A page with only what you choose to tell them. Tick what goes in, and write what they read about it. Nothing else from your notes is ever in it.") }
+        v.div(class: "row") { v =>
+            v.button("see", "See it as they will", .Go(.Told), class: "btn gold", disabled: in_it == 0)
+            if in_it > 0 { draw_send(s, mut v) }
+        }
+        v.p(class: "note", role: "status") { v => v.text(if in_it == 0 { "Nothing is in it yet." } else { "${counted(in_it, "thing is", "things are")} in it. Nobody can see it unless you send it." }) }
+        if s.tellable.is_empty() { v.p { v => v.text("There's nothing in this campaign to tell them about yet.") } }
+        let part = ""
+        for k in 0..s.tellable.len() {
+            if s.tellable[k].part == part { continue }
+            part = s.tellable[k].part.clone()
+            let rows: Vec<u64> = []
+            for m in k..s.tellable.len() {
+                let t = s.tellable[m]
+                let .Some(i) = s.shelf.index_of(t.id) else { continue }
+                if t.part == part && (t.met || s.tell_all || s.shelf.entries[i].told(s.here) is .Some(_)) { rows.push(i) }
+            }
+            if rows.is_empty() { continue }
+            v.section(key: part, label: part) { v =>
+                v.h3 { v => v.text(part) }
+                v.ul(class: "moves") { v => for i in rows { draw_tell(s, s.shelf.entries[i], mut v) } }
+            }
+        }
+        if waiting > 0 || s.tell_all {
+            v.button("tell-all", if s.tell_all { "Only show what has come up" } else { "Show ${counted(waiting, "more that hasn't come up", "more that haven't come up")}" }, .TellAll(!s.tell_all), class: "btn")
+        }
+    }
+}
+
+/// The file is made from what the server has, so it waits until that is everything.
+priv fn draw_send(s: State, mut v: web.View<Msg>) {
+    if s.demo { return }
+    if s.saves.unsaved() { v.button("send", "Saving…", .Go(.Players), class: "btn", disabled: true); return }
+    v.link("/api/players/${s.here}", class: "btn", key: "send", title: "A file with only what the players may see") { v =>
+        v.attr("download", "")
+        v.text("Save it to send")
+    }
+}
+
+priv fn draw_tell(s: State, e: book.Entry, mut v: web.View<Msg>) {
+    let told = e.told(s.here)
+    let id = e.id.clone()
+    v.li(key: e.id) { v =>
+        v.div(class: "move-head") { v =>
+            v.label(class: "tick") { v =>
+                v.checkbox("tell", "", told is .Some(_)) { on => .Tell(id.clone(), on) }
+                v.el("b") { v => v.text(e.name) }
+            }
+            v.button("open", "Your notes", .Open(e.id.clone()), class: "link")
+        }
+        let .Some(text) = told else { return }
+        if e.kind == "handout" { v.p(class: "note") { v => v.text("They get the picture and what it says, as on its own page. What's under “Only for you” stays with you.") }; return }
+        if e.kind == "secret" { v.p(class: "note") { v => v.text("They don't see its name, only what you write here.") } }
+        let to = e.id.clone()
+        let label = "What they read about ${e.name}"
+        v.field("text", label, text, kind: .Area, class: "detail", attrs: [("rows", if e.kind == "session" { "6" } else { "3" }), ("spellcheck", "true")],
+            placeholder: if e.kind == "secret" { "Until you write something, it isn't in the page" } else { "Until you write something, they only see the name" },
+        ) { move t => .TellText(to.clone(), t) }
+        if text.trim().is_empty() {
+            let offer = s.campaign.offer(e)
+            if offer.is_empty() { return }
+            v.button_with("offer", .TellOffer(e.id.clone()), class: "ref") { v =>
+                v.text("“${book.clip(offer, 300)}”")
+                v.small { v => v.text("Start from this. Read it first: it may say more than they know.") }
+            }
+        }
+    }
+}
+
+/// The page as the players get it, with nothing else of the notebook on the screen.
+pub fn draw_told(s: State, mut v: web.View<Msg>) {
+    let c = s.shelf.campaign(s.here)
+    v.main(class: "handout", key: "told") { v =>
+        v.el("article") { v =>
+            v.h1 { v => v.text(if c.name.is_empty() { "Our campaign" } else { c.name }) }
+            let parts = c.for_players(s.here)
+            if parts.is_empty() { v.p { v => v.text("Nothing is in it yet.") } }
+            for p in parts {
+                v.section(key: p.title, label: p.title) { v =>
+                    v.h2 { v => v.text(p.title) }
+                    for r in p.rows {
+                        v.div(key: r.id) { v =>
+                            if !r.name.is_empty() { v.h3 { v => v.text(r.name) } }
+                            if !r.picture.is_empty() {
+                                v.el("img") { v =>
+                                    v.attr("src", "/api/picture/${r.picture}")
+                                    v.attr("alt", "")
+                                }
+                            }
+                            if !r.text.is_empty() { v.p { v => v.text(r.text) } }
+                        }
+                    }
+                }
+            }
+        }
+        v.button("done", "Done", .AskPlayers, class: "btn quiet")
+    }
+}

@@ -40,6 +40,8 @@ by reading the text, and rolls encounters, items and plots out of them. Initiati
   sessions, each with a way to bring it in, and who hasn't been heard from lately. It looks for patterns of words.
 - **Does it add up?** lists what your notes say two ways: somebody's age, looks, family or home, the year of an event, and
   the dead who go on talking. It shows both lines, and you can say that both are fine. It goes by patterns of words.
+- **For your players** makes a page to send them. You pick what goes in and write what they read, so your own notes are
+  never in it. You can look at it as they will before you save it as a file.
 - **Handouts** are letters and pictures for the players. Show one on the screen with nothing else around it, or save it as a
   file to send. Players have no login of their own.
 - **I need…** rolls scenes, fights, people, maps, items, treasure, loot by the rules, taverns, rumors and villain plots. A person comes with a face, a

@@ -1,0 +1,74 @@
+namespace book
+
+/// Every kind of entry, with something the players must not see in every field that takes words.
+priv fn full_of_secrets() -> Campaign {
+    let c = Campaign { name: "Test", tone: "HUSH tone", party: "HUSH party" }
+    for k in KINDS {
+        let e = Entry { id: "e${c.entries.len()}", kind: k.clone(), name: "The $k", aka: "HUSH aka", summary: "HUSH summary.", body: if k == "handout" { "Dear all." } else { "HUSH body." }, status: "HUSH status", date: "HUSH date", player: "HUSH player", session: 1 }
+        for d in details_of(k) { e.set_detail(d.key, "HUSH ${d.key}.") }
+        e.ties = [Tie { to: "e0", how: "hates", note: "HUSH tie" }]
+        c.entries.push(move e)
+    }
+    c
+}
+
+test "the players' page is empty until something is put in it" {
+    let c = full_of_secrets()
+    assert c.for_players("c1").is_empty()
+}
+
+test "only the words written for the players are in it, whatever else a page says" {
+    let c = full_of_secrets()
+    for e in mut c.entries { e.tell("c1", "Told.") }
+    let parts = c.for_players("c1")
+    let shown: u64 = 0
+    for p in parts {
+        for r in p.rows {
+            shown += 1
+            assert !"${r.name} ${r.text} ${r.picture}".contains("HUSH")
+            assert r.text == if r.name == "The handout" { "Dear all." } else { "Told." }
+            assert r.name != "The secret"
+        }
+    }
+    assert shown == 13
+    assert c.for_players("c2").is_empty()
+    for e in mut c.entries { e.keep_from_players("c1") }
+    assert c.for_players("c1").is_empty()
+}
+
+test "a secret with nothing written for the players isn't in it, and neither is what's in the bin" {
+    let c = Campaign { entries: [
+        Entry { id: "e1", kind: "secret", name: "Osk did it" },
+        Entry { id: "e2", kind: "npc", name: "Osk" },
+        Entry { id: "e3", kind: "npc", name: "Mara", trashed: true },
+    ] }
+    for e in mut c.entries { e.tell("c1", "") }
+    assert c.for_players("c1") == [Chapter { title: "People", rows: [Told { id: "e2", name: "Osk", text: "", picture: "" }] }]
+}
+
+test "the story is in order, and words for the players don't count as notes" {
+    let c = Campaign { entries: [
+        Entry { id: "e1", kind: "session", name: "Session 2", session: 2, body: "They met Mara." },
+        Entry { id: "e2", kind: "session", name: "Session 1", session: 1 },
+        Entry { id: "e3", kind: "npc", name: "Mara" },
+        Entry { id: "e4", kind: "npc", name: "Silas" },
+    ] }
+    let before = c.entries[2].words()
+    for e in mut c.entries { e.tell("c1", "x") }
+    let parts = c.for_players("c1")
+    assert parts[0].rows[0].id == "e2" && parts[0].rows[1].id == "e1"
+    assert c.entries[2].words() == before
+    let all = c.tellable()
+    assert all.contains(Tellable { id: "e3", part: "People", met: true }) && all.contains(Tellable { id: "e4", part: "People", met: false })
+}
+
+test "what is offered leaves out what comes close to a secret" {
+    let c = Campaign { entries: [
+        Entry { id: "e1", kind: "session", name: "Session 1", session: 1, body: "They ate at the Salt Crown. Brother Osk burned the chapel himself." },
+        Entry { id: "e2", kind: "secret", name: "Who burned it", body: "Brother Osk burned the chapel.", details: [Detail { key: "clues", text: "Soot on his sleeves. The ferryman saw it." }] },
+    ] }
+    assert c.offer(c.entries[0]) == "They ate at the Salt Crown."
+    assert c.offer(c.entries[1]).is_empty()
+    c.entries[1].find_clue("Soot on his sleeves.", .Some(1))
+    assert c.offer(c.entries[1]) == "Soot on his sleeves."
+}

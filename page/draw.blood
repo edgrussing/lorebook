@@ -7,6 +7,7 @@ pub fn draw(s: State, mut v: web.View<Msg>) {
         draw_handout(s.shelf.entries[i], mut v)
         return
     }
+    if s.panel == Panel.Told && !s.home { draw_told(s, mut v); return }
     v.div(class: "app") { v =>
         v.attr("data-view", if s.panel == Panel.List { "list" } else { "open" })
         draw_splash(s, mut v)
@@ -309,9 +310,10 @@ priv fn draw_open(s: State, mut v: web.View<Msg>) {
         .Moves => draw_moves(s, mut v),
         .Clashes => draw_clashes(s, mut v),
         .Hooks => draw_hooks(s, mut v),
+        .Players => draw_players(s, mut v),
         .Web => draw_web(s, mut v),
         .Between => draw_between(s, mut v),
-        .Overview | .List | .Show => draw_overview(s, mut v),
+        .Overview | .List | .Show | .Told => draw_overview(s, mut v),
     }
 }
 

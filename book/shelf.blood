@@ -248,6 +248,8 @@ priv fn Shelf.take(mut s: Shelf, c: Campaign) -> u64 fails { Refusal } {
     for i in 0..c.entries.len() {
         let e = c.entries[i].clone()
         e.id = "e${first + i}"
+        // What the players may read goes by campaign, and this one gets a new id.
+        e.details.retain({ d => !is_shared_key(d.key) })
         if e.kind == "character" { e.plays = [home.clone()] } else { e.campaign = home.clone() }
         let writer = e.owner.clone()
         e.owner = ""

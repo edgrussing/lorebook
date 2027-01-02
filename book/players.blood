@@ -1,0 +1,124 @@
+/// What the players may read. Nothing is in it unless the game master put it there, in words of its own: the notes
+/// themselves are never used, because a secret can be anywhere in them.
+namespace book
+
+/// What the players read about an entry is a detail of its own, for each campaign apart: a character who plays in two
+/// may be known for other things in each. The entry is in the players' page when it has the detail, even an empty one.
+priv const SHARED: str = "players:"
+
+pub fn is_shared_key(key: str) -> bool { key.starts_with(SHARED) }
+
+/// The parts of the players' page, and the only kinds of entry that can be in it.
+priv const PARTS: Vec<(str, Vec<str>)> = [
+    ("The story so far", ["session", "event"]),
+    ("The party", ["character"]),
+    ("What you set out to do", ["quest"]),
+    ("What you know", ["secret"]),
+    ("People", ["npc"]),
+    ("Places", ["place"]),
+    ("Factions", ["faction"]),
+    ("Gods", ["god"]),
+    ("Things you found", ["item"]),
+    ("Letters and pictures", ["handout"]),
+    ("Good to know", ["lore", "rule"]),
+]
+
+/// Something the players read. A secret has no name here, because its name can give it away.
+@derive(Eq, Show)
+pub struct Told { pub id: str, pub name: str, pub text: str, pub picture: str }
+
+@derive(Eq, Show)
+pub struct Chapter { pub title: str, pub rows: Vec<Told> }
+
+/// What they read about it in campaign `here`, or nothing when it isn't for them.
+pub fn Entry.told(e: Entry, here: str) -> Option<str> {
+    let key = "$SHARED$here"
+    for d in e.details { if d.key == key { return .Some(d.text.clone()) } }
+    .None
+}
+
+pub fn Entry.tell(mut e: Entry, here: str, move text: str) { e.set_detail("$SHARED$here", move text) }
+
+pub fn Entry.keep_from_players(mut e: Entry, here: str) {
+    let key = "$SHARED$here"
+    e.details.retain({ d => d.key != key })
+}
+
+/// The story is told in order, and the rest by name.
+priv fn in_order(c: Campaign, a: u64, b: u64) -> Ordering {
+    let x = c.entries[a]
+    let y = c.entries[b]
+    if x.session != y.session && (x.kind == "session" || x.kind == "event") && (y.kind == "session" || y.kind == "event") { return x.session.cmp(y.session) }
+    if x.kind == "session" || x.kind == "event" { return a.cmp(b) }
+    std.text.lower(x.name).cmp(std.text.lower(y.name))
+}
+
+priv fn Campaign.of_part(c: Campaign, kinds: Vec<str>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for i in 0..c.entries.len() { if !c.entries[i].trashed && kinds.contains(c.entries[i].kind) { out.push(i) } }
+    out.sort_by { (a: u64, b: u64) -> Ordering => in_order(c, a, b) }
+    out
+}
+
+/// The players' page of campaign `here`.
+pub fn Campaign.for_players(c: Campaign, here: str) -> Vec<Chapter> {
+    let out: Vec<Chapter> = []
+    for p in PARTS {
+        let rows: Vec<Told> = []
+        for i in c.of_part(p.1) {
+            let e = c.entries[i]
+            let .Some(text) = e.told(here) else { continue }
+            let quiet = e.kind == "secret"
+            if quiet && text.trim().is_empty() { continue }
+            // A handout's notes are what the players read, as its own page says.
+            let read = if e.kind == "handout" { e.body.trim().clone() } else { text.trim().clone() }
+            rows.push(Told { id: e.id.clone(), name: if quiet { "" } else { e.name.clone() }, text: read, picture: if e.kind == "handout" { e.picture.clone() } else { "" } })
+        }
+        if !rows.is_empty() { out.push(Chapter { title: p.0.clone(), rows }) }
+    }
+    out
+}
+
+/// Something that could be told. `met` is whether it has come up in a session, or is out in the open already.
+@derive(Eq, Show)
+pub struct Tellable { pub id: str, pub part: str, pub met: bool }
+
+pub fn Campaign.tellable(c: Campaign) -> Vec<Tellable> {
+    let names = names_for(c, [])
+    let met: Vec<bool> = Vec.filled(c.entries.len(), false)
+    for e in c.entries {
+        if e.trashed || e.kind != "session" { continue }
+        for x in recall.sentences("${e.summary}\n${e.body}") { for s in read_line(x, names).spans { if s.of < met.len() { met[s.of] = true } } }
+    }
+    let out: Vec<Tellable> = []
+    for p in PARTS {
+        for i in c.of_part(p.1) {
+            let e = c.entries[i]
+            let known = match e.kind {
+                "session" | "character" => true,
+                "secret" => !secret_so_far(e).is_empty(),
+                "handout" => e.status == "shown",
+                _ => met[i],
+            }
+            out.push(Tellable { id: e.id.clone(), part: p.0.clone(), met: known })
+        }
+    }
+    out
+}
+
+/// What the party has of a secret: what its page says they know, and the clues they found.
+priv fn secret_so_far(e: Entry) -> str {
+    let out = recall.sentences(e.detail("known"))
+    for x in e.clues() { if x.found is .Some(_) && !out.contains(x.text) { out.push(x.text.clone()) } }
+    std.text.join(out, " ")
+}
+
+/// Words to start from: a session without the sentences that come close to a secret, the clues they found, or the one
+/// line about it. It goes by words, so it has to be read before it is used.
+pub fn Campaign.offer(c: Campaign, e: Entry) -> str {
+    if e.kind == "handout" { return "" }
+    if e.kind == "secret" { return secret_so_far(e) }
+    let out: Vec<str> = []
+    for s in recall.sentences(if e.kind == "session" { "${e.summary}\n${e.body}" } else { e.summary.clone() }) { if !c.gives_away(s) { out.push(s.clone()) } }
+    std.text.join(out, " ")
+}

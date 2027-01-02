@@ -212,6 +212,14 @@ priv fn answer(req: http.Request) -> http.Response
         },
         21u32 => http.Response.json(200, rules()).with_header("Cache-Control", "private, max-age=86400"),
         22u32 => icon(req.param(0) ?? ""),
+        23u32 => {
+            let c = open_book()?
+            let id = req.param(0) ?? ""
+            if c.title_at(id) is .None { fail Trouble { status: 404, message: "That campaign isn't here any more." } }
+            http.Response.text(200, players_page(c.campaign(id), id))
+                .with_content_type("text/html; charset=utf-8")
+                .with_header("Content-Disposition", "attachment; filename=\"for-the-players.html\"")
+        },
         _ => http.Response.status(404),
     }
 }
@@ -243,6 +251,7 @@ pub layer Lorebook: http.App needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std
             http.post_route("/api/bring-in"),
             http.get_route("/rules.json"),
             http.get_route("/icons/{name}"),
+            http.get_route("/api/players/{id}"),
         ]
         for i in 0..all.len() { b.add_endpoint(all[i], i.to_u32())? }
     }

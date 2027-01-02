@@ -318,6 +318,9 @@ summary:hover{color:var(--text)}
 .handout article{width:100%;max-width:700px}
 .handout h1{font:700 38px/1.2 var(--serif);margin:0 0 18px;overflow-wrap:anywhere}
 .handout img{display:block;max-width:100%;margin:0 0 20px}
+.handout h2{font:700 27px/1.25 var(--serif);margin:40px 0 10px;border-bottom:1px solid #b9a57c;color:inherit}
+.handout h3{font:700 22px/1.3 var(--serif);margin:22px 0 4px;color:inherit;overflow-wrap:anywhere}
+.handout h3+p{margin-top:0}
 .handout p{white-space:pre-wrap;overflow-wrap:anywhere}
 .handout .btn{color:#6b5a3c;border-color:#b9a57c;font-size:16px}
 .recap .whole{color:var(--text);white-space:pre-wrap}

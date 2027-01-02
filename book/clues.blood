@@ -96,7 +96,7 @@ priv fn shared(line: str, text: str) -> (u64, u64) {
 }
 
 /// Whether `line` says much of what a secret says. It goes by words, so a secret told in other words gets past it.
-priv fn Campaign.gives_away(c: Campaign, line: str) -> bool {
+pub fn Campaign.gives_away(c: Campaign, line: str) -> bool {
     for e in c.entries {
         if e.trashed { continue }
         let quiet: Vec<str> = []
